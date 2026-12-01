@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { InfoIcon } from './Icons.tsx';
 
 interface InfoTooltipProps {
@@ -20,9 +20,37 @@ export function InfoTooltip({
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const popoverRef = useRef<HTMLSpanElement | null>(null);
   const tipId = useId();
 
   const open = hovered || focused || pinned;
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const clampToViewport = () => {
+      const el = popoverRef.current;
+      if (!el) return;
+      const baseTransform = align === 'center' ? 'translateX(-50%)' : 'translateX(0px)';
+      el.style.transform = baseTransform;
+      const rect = el.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const pad = 12;
+      let dx = 0;
+      if (rect.right > vw - pad) {
+        dx = vw - pad - rect.right;
+      }
+      if (rect.left + dx < pad) {
+        dx = pad - rect.left;
+      }
+      if (dx !== 0) {
+        el.style.transform =
+          align === 'center' ? `translateX(calc(-50% + ${dx}px))` : `translateX(${dx}px)`;
+      }
+    };
+    clampToViewport();
+    window.addEventListener('resize', clampToViewport);
+    return () => window.removeEventListener('resize', clampToViewport);
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +104,7 @@ export function InfoTooltip({
         <InfoIcon />
       </button>
       {open && (
-        <span id={tipId} className={`info-popover ${align}`} role="tooltip">
+        <span ref={popoverRef} id={tipId} className={`info-popover ${align}`} role="tooltip">
           {title && <strong className="info-popover-title">{title}</strong>}
           {content}
         </span>

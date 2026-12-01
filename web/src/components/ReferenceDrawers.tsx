@@ -120,6 +120,24 @@ export function ReferenceDrawersAndFooter() {
             </a>
             <span className="footer-vrule" aria-hidden="true" />
             <a
+              href="https://thermoab.dev"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-icon-link"
+            >
+              <span>ThermoAb</span>
+            </a>
+            <span className="footer-vrule" aria-hidden="true" />
+            <a
+              href="https://thermorna.com"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-icon-link"
+            >
+              <span>ThermoRNA</span>
+            </a>
+            <span className="footer-vrule" aria-hidden="true" />
+            <a
               href="https://x.com/denalexorakwue"
               target="_blank"
               rel="noreferrer"

@@ -260,8 +260,7 @@ export default function App() {
                 <h1 className="hero-v2-title">Predict when a mutation makes a protein clump</h1>
                 <p className="hero-v2-body desktop-only-block">
                   Some proteins stay flexible instead of folding into a rigid shape. A single genetic typo can make
-                  those strands stick together. ThermoIDP estimates that shift directly from amino-acid chemistry in
-                  milliseconds.
+                  those strands stick together. ThermoIDP estimates that shift directly from amino-acid chemistry.
                 </p>
                 <p className="hero-v2-body mobile-only-block">
                   Estimates how mutations change clumping in flexible disease proteins directly from amino-acid
