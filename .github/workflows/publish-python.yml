@@ -32,10 +32,10 @@ jobs:
           enable-cache: true
       - run: uv python install ${{ matrix.python-version }}
       - name: Run pure-stdlib test suite
-        run: uv run --python ${{ matrix.python-version }} --with pytest pytest -v tests/
+        run: uv run --isolated --no-project --python ${{ matrix.python-version }} --with-editable . --with pytest pytest -v tests/
       - name: Run NumPy-accelerated parity test suite
         if: matrix.python-version == '3.12'
-        run: uv run --python ${{ matrix.python-version }} --with pytest --with numpy pytest -v tests/
+        run: uv run --isolated --no-project --python ${{ matrix.python-version }} --with-editable . --with pytest --with numpy pytest -v tests/
 
   build:
     name: Build sdist and wheel

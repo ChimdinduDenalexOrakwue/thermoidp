@@ -23,10 +23,10 @@ jobs:
           enable-cache: true
       - run: uv python install ${{ matrix.python-version }}
       - name: Pure-stdlib pytest suite (zero dependencies)
-        run: uv run --python ${{ matrix.python-version }} --with pytest pytest -v tests/
+        run: uv run --isolated --no-project --python ${{ matrix.python-version }} --with-editable . --with pytest pytest -v tests/
       - name: NumPy-accelerated parity suite
         if: matrix.python-version == '3.12'
-        run: uv run --python ${{ matrix.python-version }} --with pytest --with numpy pytest -v tests/
+        run: uv run --isolated --no-project --python ${{ matrix.python-version }} --with-editable . --with pytest --with numpy pytest -v tests/
       - name: Build wheel and smoke-test CLI
         if: matrix.python-version == '3.12'
         run: |
