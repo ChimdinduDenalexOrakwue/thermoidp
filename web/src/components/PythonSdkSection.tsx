@@ -9,18 +9,20 @@ interface PythonSdkSectionProps {
 }
 
 type SdkTab = 'combine' | 'score' | 'cli';
+type PkgManager = 'uv' | 'uvx' | 'pip';
 
-interface TerminalRow {
-  id: string;
+interface TerminalCommand {
+  id: PkgManager;
+  label: string;
   promptColor: string;
   cmd: string;
-  desktopOnly?: boolean;
   renderCmd: () => ReactNode;
 }
 
-const TERMINAL_ROWS: TerminalRow[] = [
+const TERMINAL_COMMANDS: TerminalCommand[] = [
   {
     id: 'uv',
+    label: 'uv',
     promptColor: '#E07A5F',
     cmd: 'uv add thermoidp',
     renderCmd: () => (
@@ -31,13 +33,14 @@ const TERMINAL_ROWS: TerminalRow[] = [
   },
   {
     id: 'uvx',
+    label: 'uvx',
     promptColor: '#81C9A8',
     cmd: 'uvx thermoidp score --preset A4_HUMAN E22G',
-    desktopOnly: true,
     renderCmd: () => <>uvx thermoidp score --preset A4_HUMAN E22G</>,
   },
   {
     id: 'pip',
+    label: 'pip',
     promptColor: '#7D8899',
     cmd: 'pip install thermoidp',
     renderCmd: () => (
@@ -50,7 +53,10 @@ const TERMINAL_ROWS: TerminalRow[] = [
 
 export function PythonSdkSection({ presetId, sequence, mutations, offset }: PythonSdkSectionProps) {
   const [activeTab, setActiveTab] = useState<SdkTab>('combine');
+  const [pkgManager, setPkgManager] = useState<PkgManager>('uv');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const activeTerminal = TERMINAL_COMMANDS.find((c) => c.id === pkgManager) ?? TERMINAL_COMMANDS[0];
 
   const sampleMuts = mutations.length > 0 ? mutations.slice(0, 4) : ['E22G', 'D23N', 'F19P', 'I31D'];
   const mutListPy = `[${sampleMuts.map((m) => `"${m}"`).join(', ')}]`;
@@ -63,7 +69,7 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
     combine: [
       `from thermoidp import ${presetId ? 'PRESETS, ' : ''}score_mutations, fuse_af2_gated`,
       ``,
-      `# 1. Score mutations from basic chemistry (<2 ms on CPU)`,
+      `# 1. Score mutations from basic chemistry`,
       `results = score_mutations(${seqExpr}, ${mutListPy}${offsetArg})`,
       ``,
       `# 2. Combine with any AI model — skips well-folded sites automatically`,
@@ -104,7 +110,7 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
               files.
             </p>
 
-            {/* Rev-4 Cohesive Dark Terminal Window (Desktop: 3 rows, Mobile: 2 rows) */}
+            {/* Rev-5 Single-Row Dark Terminal Window with Segmented [ uv | uvx | pip ] Switcher */}
             <div className="terminal-box">
               <div className="terminal-chrome">
                 <div className="terminal-chrome-left">
@@ -115,29 +121,41 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   </span>
                   <span className="terminal-title mono">terminal</span>
                 </div>
-                <span className="terminal-tools mono">uv · pip</span>
+
+                <div className="terminal-switcher" role="tablist" aria-label="Package manager">
+                  {TERMINAL_COMMANDS.map((item) => {
+                    const isActive = pkgManager === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        className={`terminal-switch-tab mono${isActive ? ' active' : ''}`}
+                        onClick={() => setPkgManager(item.id)}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {TERMINAL_ROWS.map((row) => (
-                <div
-                  key={row.id}
-                  className={`terminal-row${row.desktopOnly ? ' desktop-term-row' : ''}`}
+              <div className="terminal-row" role="tabpanel" aria-label={`${activeTerminal.label} install command`}>
+                <code className="terminal-cmd mono">
+                  <span style={{ color: activeTerminal.promptColor }}>$ </span>
+                  {activeTerminal.renderCmd()}
+                </code>
+                <button
+                  type="button"
+                  className="term-copy-btn"
+                  aria-label="Copy install command"
+                  title={copiedId === activeTerminal.id ? 'Copied' : 'Copy'}
+                  onClick={() => copyText(activeTerminal.cmd, activeTerminal.id)}
                 >
-                  <code className="terminal-cmd mono">
-                    <span style={{ color: row.promptColor }}>$ </span>
-                    {row.renderCmd()}
-                  </code>
-                  <button
-                    type="button"
-                    className="term-copy-btn"
-                    aria-label={`Copy ${row.cmd}`}
-                    title={copiedId === row.id ? 'Copied' : 'Copy'}
-                    onClick={() => copyText(row.cmd, row.id)}
-                  >
-                    {copiedId === row.id ? <CheckIcon /> : <ClipboardIcon />}
-                  </button>
-                </div>
-              ))}
+                  {copiedId === activeTerminal.id ? <CheckIcon /> : <ClipboardIcon />}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -189,7 +207,7 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   <span className="tok-kw">from</span> thermoidp <span className="tok-kw">import</span>{' '}
                   {presetId ? 'PRESETS, ' : ''}score_mutations, fuse_af2_gated
                   {'\n\n'}
-                  <span className="tok-com"># 1. Score mutations from basic chemistry (&lt;2 ms on CPU)</span>
+                  <span className="tok-com"># 1. Score mutations from basic chemistry</span>
                   {'\n'}
                   results = score_mutations(
                   {presetId ? (

@@ -98,15 +98,13 @@ export default function App() {
     if (!seqState.sequence) {
       return {
         results: [] as MutationScore[],
-        elapsedMs: 0,
         error: null as string | null,
       };
     }
     const parsedMuts = parseMutationList(mutationInput);
     if (parsedMuts.length === 0) {
-      return { results: [], elapsedMs: 0, error: null };
+      return { results: [], error: null };
     }
-    const t0 = performance.now();
     const validResults: MutationScore[] = [];
     const errors: string[] = [];
     for (const mut of parsedMuts) {
@@ -121,10 +119,8 @@ export default function App() {
         errors.push(err instanceof Error ? err.message : String(err));
       }
     }
-    const elapsedMs = performance.now() - t0;
     return {
       results: validResults,
-      elapsedMs,
       error: errors[0] ?? null,
     };
   }, [seqState.sequence, seqState.offset, mutationInput]);
@@ -507,7 +503,6 @@ export default function App() {
                   results={scoringState.results}
                   mutationContexts={activePreset?.mutationContexts ?? {}}
                   showFullChemistry={showFullChemistry}
-                  elapsedMs={scoringState.elapsedMs}
                   copiedPython={copiedPython}
                   onCopyPython={handleCopyPython}
                   onDownloadCsv={handleDownloadCsv}

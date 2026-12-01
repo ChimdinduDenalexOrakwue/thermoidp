@@ -72,10 +72,10 @@ export function XLogoIcon() {
 
 export function InfoIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.75" stroke="currentColor" strokeWidth="1.2" />
-      <rect x="7.4" y="7" width="1.2" height="4.5" fill="currentColor" />
-      <rect x="7.4" y="4.3" width="1.2" height="1.3" fill="currentColor" />
+    <svg className="info-svg" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.35" />
+      <line x1="8" y1="7.2" x2="8" y2="11.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      <circle cx="8" cy="4.8" r="0.6" fill="currentColor" />
     </svg>
   );
 }
@@ -83,11 +83,11 @@ export function InfoIcon() {
 export function ClipboardIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="5.2" y="5.2" width="8.3" height="8.3" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.5" stroke="currentColor" strokeWidth="1.35" />
       <path
-        d="M10.8 5.2V3.6C10.8 2.94 10.26 2.4 9.6 2.4H3.6C2.94 2.4 2.4 2.94 2.4 3.6V9.6C2.4 10.26 2.94 10.8 3.6 10.8H5.2"
+        d="M10.5 5.5V3.5C10.5 2.7 9.8 2 9 2H3.5C2.7 2 2 2.7 2 3.5V9C2 9.8 2.7 10.5 3.5 10.5H5.5"
         stroke="currentColor"
-        strokeWidth="1.3"
+        strokeWidth="1.35"
       />
     </svg>
   );

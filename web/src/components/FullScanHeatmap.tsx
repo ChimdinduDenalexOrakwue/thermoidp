@@ -49,14 +49,12 @@ export function FullScanHeatmap({
   onAddMutation,
 }: FullScanHeatmapProps) {
   const scan = useMemo(() => {
-    const t0 = performance.now();
     const list = scanSingleMutants(sequence, { mode: 'zs_additive', offset });
-    const elapsedMs = performance.now() - t0;
     const byKey = new Map<string, MutationScore>();
     for (const item of list) {
       byKey.set(item.mutant, item);
     }
-    return { list, byKey, elapsedMs };
+    return { list, byKey };
   }, [sequence, offset]);
 
   const [selected, setSelected] = useState<MutationScore | null>(
@@ -105,7 +103,7 @@ export function FullScanHeatmap({
           <InfoTooltip
             ariaLabel="Explain full mutational scan heatmap"
             align="left"
-            content={`Scores all 19 × L single-letter substitutions locally in milliseconds (${scan.list.length.toLocaleString()} variants for ${proteinName}). Each column is a position along the protein, each row tries a replacement letter, and dots mark the original wild-type sequence. Click any square to inspect.`}
+            content={`Scores all 19 × L single-letter substitutions directly in your browser (${scan.list.length.toLocaleString()} variants for ${proteinName}). Each column is a position along the protein, each row tries a replacement letter, and dots mark the original wild-type sequence. Click any square to inspect.`}
           />
         </h2>
 

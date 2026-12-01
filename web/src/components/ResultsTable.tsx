@@ -13,7 +13,6 @@ interface ResultsTableProps {
   results: MutationScore[];
   mutationContexts: Record<string, { subtitle: string; explanation: string; shortExplanation: string }>;
   showFullChemistry: boolean;
-  elapsedMs: number;
   copiedPython: boolean;
   onCopyPython: () => void;
   onDownloadCsv: () => void;
@@ -37,7 +36,6 @@ export function ResultsTable({
   results,
   mutationContexts,
   showFullChemistry,
-  elapsedMs,
   copiedPython,
   onCopyPython,
   onDownloadCsv,
@@ -216,13 +214,12 @@ export function ResultsTable({
       </div>
 
       <div className="table-footer">
-        <span>
-          Scored locally in <strong className="mono">{elapsedMs.toFixed(2)} ms</strong>
-          <span className="desktop-only-inline">
-            {' '}
-            · Positive (copper) = more clumping · Negative (cobalt) = less clumping
-          </span>
-        </span>
+        <InfoTooltip
+          triggerText="How to read scores"
+          ariaLabel="How to read scores"
+          align="left"
+          content="Positive copper scores (+kcal/mol) mean a mutation makes protein strands clump more strongly. Negative cobalt scores (−kcal/mol) mean it reduces or blocks clumping. Everything runs locally in your browser."
+        />
         <div className="table-footer-actions">
           <button type="button" className="copy-py-link" onClick={onDownloadCsv}>
             Download CSV ↓

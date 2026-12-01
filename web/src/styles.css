@@ -7,6 +7,8 @@
   --color-bg-tray: #EAE8DF;
   --color-bg-console: #161A21;
   --color-bg-console-bar: #1B2029;
+  --color-bg-switch-track: #12161C;
+  --color-bg-switch-active: #272E3B;
 
   /* Borders & Hairlines */
   --color-border-hairline: #E2E0D8;
@@ -14,6 +16,9 @@
   --color-border-strong: #C7C4B8;
   --color-border-dashed: #BDB9AC;
   --color-border-console: #2A303B;
+  --color-border-switch: #282F3B;
+  --color-border-switch-active: #3D4657;
+  --color-border-copy-btn: #2F3744;
   --color-border-term-row: #232934;
 
   /* Ink Hierarchy */
@@ -45,6 +50,7 @@
 
   /* Console Syntax Tokens */
   --color-code-text: #E8E6DF;
+  --color-code-active: #F4F2EC;
   --color-code-keyword: #E07A5F;
   --color-code-string: #81C9A8;
   --color-code-comment: #7D8899;
@@ -52,6 +58,7 @@
   /* Geometry — STRICT 0–4px MAX */
   --radius-none: 0px;
   --radius-sm: 2px;
+  --radius-ctrl: 3px;
   --radius-md: 4px;
 
   /* Fonts */
@@ -1603,7 +1610,7 @@ textarea {
   color: var(--color-ink-muted);
 }
 
-/* ---------- Python SDK Section (Rev-4 Dark Terminal + Clipboard Icons) ---------- */
+/* ---------- Python SDK Section (Rev-5 Dark Terminal + Segmented Switcher) ---------- */
 .sdk-grid {
   display: grid;
   grid-template-columns: minmax(0, 448px) minmax(0, 1fr);
@@ -1628,7 +1635,8 @@ textarea {
 .terminal-chrome {
   background: var(--color-bg-console-bar);
   border-bottom: 1px solid var(--color-border-console);
-  padding: 8px 14px;
+  height: 38px;
+  padding: 0 10px 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1644,25 +1652,60 @@ textarea {
 .terminal-dots {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .terminal-dot {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: 1px;
-  background: #4A5363;
+  background: #3B4454;
   display: inline-block;
 }
 
 .terminal-title {
   font-size: 11px;
-  color: #7D8899;
+  color: #8B95A5;
 }
 
-.terminal-tools {
+.terminal-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-bg-switch-track);
+  border: 1px solid var(--color-border-switch);
+  border-radius: var(--radius-ctrl);
+}
+
+.terminal-switch-tab {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
   font-size: 11px;
-  color: #6B7484;
+  line-height: 15px;
+  font-weight: 500;
+  color: var(--color-code-comment);
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.terminal-switch-tab:hover:not(.active) {
+  color: #C5CBD4;
+}
+
+.terminal-switch-tab.active {
+  background: var(--color-bg-switch-active);
+  border-color: var(--color-border-switch-active);
+  color: var(--color-code-active);
+  font-weight: 600;
+  padding: 2px 9px;
+}
+
+.terminal-switch-tab:focus-visible {
+  outline: 1.5px solid #81C9A8;
+  outline-offset: 1px;
 }
 
 .terminal-row {
@@ -1670,16 +1713,11 @@ textarea {
   grid-template-columns: minmax(0, 1fr) 26px;
   align-items: center;
   gap: 10px;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--color-border-term-row);
-}
-
-.terminal-row:last-child {
-  border-bottom: none;
+  padding: 14px 12px 14px 14px;
 }
 
 .terminal-cmd {
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 18px;
   color: var(--color-code-text);
   overflow-x: auto;
@@ -1689,20 +1727,21 @@ textarea {
 .term-copy-btn {
   width: 26px;
   height: 26px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 3px;
+  background: var(--color-bg-console-bar);
+  border: 1px solid var(--color-border-copy-btn);
+  border-radius: var(--radius-ctrl);
   color: #9AA4B2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .term-copy-btn:hover {
   background: #232A36;
+  border-color: var(--color-border-switch-active);
   color: var(--color-code-text);
 }
 
@@ -1748,19 +1787,20 @@ textarea {
   width: 26px;
   height: 26px;
   background: transparent;
-  border: 1px solid #2E3644;
-  border-radius: 3px;
+  border: 1px solid var(--color-border-copy-btn);
+  border-radius: var(--radius-ctrl);
   color: #9AA4B2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .console-copy-icon-btn:hover {
   background: #232A36;
+  border-color: var(--color-border-switch-active);
   color: var(--color-code-text);
 }
 
@@ -1932,7 +1972,6 @@ textarea {
   .desktop-only-flex,
   .desktop-only-inline-flex,
   .desktop-mode-switch,
-  .desktop-term-row,
   .console-box {
     display: none !important;
   }
@@ -2128,6 +2167,51 @@ textarea {
 
   .drawer-title {
     font-size: 18px;
+  }
+
+  .table-footer .info-trigger-with-text {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .table-footer .info-svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .terminal-chrome {
+    height: 36px;
+    padding: 0 8px 0 12px;
+  }
+
+  .terminal-dots {
+    gap: 5px;
+  }
+
+  .terminal-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .terminal-title {
+    font-size: 10.5px;
+  }
+
+  .terminal-switch-tab {
+    font-size: 10.5px;
+    padding: 2px 7px;
+  }
+
+  .terminal-switch-tab.active {
+    padding: 2px 8px;
+  }
+
+  .terminal-row {
+    padding: 12px 10px 12px 14px;
+  }
+
+  .terminal-cmd {
+    font-size: 12px;
   }
 
   .footer-ants-row {
