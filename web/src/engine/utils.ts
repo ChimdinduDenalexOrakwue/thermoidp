@@ -1,0 +1,337 @@
+/**
+ * Pure utility helpers for mutation parsing, CSV import/export,
+ * plain-English interpretation, and live Python snippet generation.
+ */
+
+import type { FusionResult, MutationScore, ScoringMode } from './thermoidp.ts';
+
+export function parseMutationList(input: string): string[] {
+  return input
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+export interface ParsedFusionRow {
+  mutant: string;
+  plmScore: number;
+  plddt: number | null;
+}
+
+export interface ParsedFusionTable {
+  rows: ParsedFusionRow[];
+  hasPlddt: boolean;
+  plmColumnName: string;
+  errors: string[];
+}
+
+export function parseFusionTable(rawText: string): ParsedFusionTable {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((ln) => ln.trim())
+    .filter((ln) => ln.length > 0);
+
+  if (lines.length === 0) {
+    return { rows: [], hasPlddt: false, plmColumnName: 'plm_score', errors: [] };
+  }
+
+  const delim = lines[0].includes('\t') ? '\t' : ',';
+  const splitLine = (ln: string) => ln.split(delim).map((c) => c.trim().replace(/^"|"$/g, ''));
+  const firstCols = splitLine(lines[0]);
+
+  let mutIdx = 0;
+  let plmIdx = 1;
+  let plddtIdx = -1;
+  let plmColumnName = 'plm_score';
+  let startRow = 0;
+
+  // Detect header row if 2nd column is not numeric
+  const secondIsNum = firstCols.length >= 2 && firstCols[1] !== '' && Number.isFinite(Number(firstCols[1]));
+  if (!secondIsNum) {
+    startRow = 1;
+    const lower = firstCols.map((c) => c.toLowerCase());
+    const mCand = lower.findIndex((c) => c === 'mutant' || c === 'mutation' || c === 'variant');
+    if (mCand >= 0) mutIdx = mCand;
+
+    const plddtCand = lower.findIndex((c) => c.includes('plddt') || c.includes('confidence') || c === 'af2');
+    if (plddtCand >= 0) plddtIdx = plddtCand;
+
+    const plmCand = lower.findIndex(
+      (c, i) =>
+        i !== mutIdx &&
+        i !== plddtIdx &&
+        (c.includes('plm') ||
+          c.includes('score') ||
+          c.includes('esm') ||
+          c.includes('venus') ||
+          c.includes('prosst') ||
+          c.includes('gemme') ||
+          c.includes('vespa') ||
+          c.includes('model')),
+    );
+    if (plmCand >= 0) {
+      plmIdx = plmCand;
+      plmColumnName = firstCols[plmCand];
+    } else {
+      const fallback = firstCols.findIndex((_, i) => i !== mutIdx && i !== plddtIdx);
+      plmIdx = fallback >= 0 ? fallback : 1;
+      plmColumnName = firstCols[plmIdx] ?? 'plm_score';
+    }
+  } else if (firstCols.length >= 3) {
+    plddtIdx = 2;
+  }
+
+  const rows: ParsedFusionRow[] = [];
+  const errors: string[] = [];
+  let sawAnyPlddt = false;
+
+  for (let r = startRow; r < lines.length; r++) {
+    const cols = splitLine(lines[r]);
+    if (cols.length < 2) {
+      errors.push(`Row ${r + 1}: expected at least 2 columns (mutant, AI score).`);
+      continue;
+    }
+    const mutant = cols[mutIdx]?.trim() ?? '';
+    const plmVal = Number(cols[plmIdx]);
+    if (!mutant) {
+      errors.push(`Row ${r + 1}: missing mutation name.`);
+      continue;
+    }
+    if (!Number.isFinite(plmVal)) {
+      errors.push(`Row ${r + 1} (${mutant}): AI score "${cols[plmIdx]}" is not a number.`);
+      continue;
+    }
+    let plddt: number | null = null;
+    if (plddtIdx >= 0 && cols[plddtIdx] !== undefined && cols[plddtIdx] !== '') {
+      const pVal = Number(cols[plddtIdx]);
+      if (Number.isFinite(pVal)) {
+        plddt = pVal;
+        sawAnyPlddt = true;
+      }
+    }
+    rows.push({ mutant, plmScore: plmVal, plddt });
+  }
+
+  return { rows, hasPlddt: sawAnyPlddt, plmColumnName, errors };
+}
+
+export interface PlainEffectLabel {
+  label: string;
+  shortLabel: string;
+  direction: 'increase' | 'neutral' | 'decrease';
+}
+
+export function interpretScorePlain(score: number): PlainEffectLabel {
+  if (score >= 1.5) return { label: 'Much more clumping', shortLabel: 'Much more clumping', direction: 'increase' };
+  if (score >= 0.8) return { label: 'More clumping', shortLabel: 'More clumping', direction: 'increase' };
+  if (score >= 0.15) return { label: 'Slight increase', shortLabel: 'Slight increase', direction: 'increase' };
+  if (score > -0.15) return { label: 'Minimal change', shortLabel: 'Minimal change', direction: 'neutral' };
+  if (score > -0.8) return { label: 'Slight decrease', shortLabel: 'Slight decrease', direction: 'decrease' };
+  if (score > -3.0) return { label: 'Less clumping', shortLabel: 'Less clumping', direction: 'decrease' };
+  return { label: 'Strongly blocks clump', shortLabel: 'Strongly blocks', direction: 'decrease' };
+}
+
+export function explainMutationPlain(
+  r: MutationScore,
+  contexts: Record<string, { subtitle: string; explanation: string; shortExplanation: string }>,
+): { subtitle: string; explanation: string; shortExplanation: string } {
+  const known = contexts[r.mutant];
+  if (known) return known;
+
+  const bd = r.breakdown;
+  const subtitle = r.n_mutations > 1 ? `${r.n_mutations}-site combination` : 'Point substitution';
+
+  if (bd.proline_penalty_kcal > 1.0) {
+    return {
+      subtitle: 'Structure breaker',
+      explanation: 'Adds a rigid proline kink that disrupts flat sheets and helices',
+      shortExplanation: 'Proline kink breaks structure',
+    };
+  }
+  if (bd.proline_penalty_kcal < -1.0) {
+    return {
+      subtitle: 'Proline removal',
+      explanation: 'Removes a proline kink, letting the chain pack more tightly',
+      shortExplanation: 'Removes proline bend',
+    };
+  }
+  if (bd.charge_stack_kcal > 0.5) {
+    return {
+      subtitle: 'Charge insertion',
+      explanation: 'Places a water-loving charged letter that pushes strands apart',
+      shortExplanation: 'Adds water-loving charge',
+    };
+  }
+  if (bd.charge_stack_kcal < -0.5) {
+    return {
+      subtitle: 'Charge removal',
+      explanation: 'Removes a protective charge that kept neighboring strands apart',
+      shortExplanation: 'Removes repelling charge',
+    };
+  }
+  if (Math.abs(r.d_phi_amph_alpha) > Math.abs(r.d_phi_mix_beta) * 1.15 && Math.abs(r.d_phi_amph_alpha) > 0.25) {
+    return r.d_phi_amph_alpha > 0
+      ? {
+          subtitle: 'Membrane-helix shift',
+          explanation: 'Strengthens lipid-binding amphipathic helix formation',
+          shortExplanation: 'Strengthens membrane helix',
+        }
+      : {
+          subtitle: 'Membrane-helix shift',
+          explanation: 'Weakens lipid-binding amphipathic helix formation',
+          shortExplanation: 'Weakens membrane helix',
+        };
+  }
+  if (r.score >= 0.15) {
+    return {
+      subtitle,
+      explanation: 'Makes this stretch more water-repelling and prone to stack',
+      shortExplanation: 'Increases hydrophobic stickiness',
+    };
+  }
+  if (r.score <= -0.15) {
+    return {
+      subtitle,
+      explanation: 'Makes this stretch more water-friendly and less prone to stack',
+      shortExplanation: 'Reduces local stickiness',
+    };
+  }
+  return {
+    subtitle,
+    explanation: 'Minimal shift in hydropathy, charge, and sheet tendency',
+    shortExplanation: 'Near wild-type chemistry',
+  };
+}
+
+export function formatSigned(val: number, digits = 3): string {
+  const rounded = Math.abs(val) < 0.5 * Math.pow(10, -digits) ? 0 : val;
+  if (rounded === 0) return (0).toFixed(digits);
+  if (rounded > 0) return `+${rounded.toFixed(digits)}`;
+  return `\u2212${Math.abs(rounded).toFixed(digits)}`;
+}
+
+export function formatChargeDelta(dq: number): string {
+  const r = Math.abs(dq) < 1e-6 ? 0 : dq;
+  if (r === 0) return '0';
+  const s = Math.abs(r - Math.round(r)) < 1e-4 ? String(Math.abs(Math.round(r))) : Math.abs(r).toFixed(2);
+  return r > 0 ? `+${s}` : `\u2212${s}`;
+}
+
+function csvEscape(v: string | number): string {
+  const s = String(v);
+  return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function exportScoresToCsv(
+  results: MutationScore[],
+  fusion?: {
+    plmScores: number[];
+    plddtScores: Array<number | null>;
+    result: FusionResult;
+  } | null,
+): string {
+  const headers = [
+    'mutant',
+    'thermoidp_score_kcal',
+    'mode',
+    'cross_beta_shift',
+    'membrane_helix_shift',
+    'electrostatic_shift',
+    'dry_hydropathy_kcal',
+    'octanol_transfer_kcal',
+    'interface_transfer_kcal',
+    'beta_propensity_kcal',
+    'helix_propensity_kcal',
+    'proline_penalty_kcal',
+    'delta_charge',
+    'delta_aromatic',
+  ];
+  if (fusion) {
+    headers.push('plm_score', 'af2_plddt', 'disorder_gate', 'fused_score');
+  }
+
+  const lines = [headers.join(',')];
+  results.forEach((r, i) => {
+    const row: Array<string | number> = [
+      r.mutant,
+      r.score.toFixed(6),
+      r.mode,
+      r.d_phi_mix_beta.toFixed(6),
+      r.d_phi_amph_alpha.toFixed(6),
+      r.d_neg_core_elec.toFixed(6),
+      r.breakdown.hydropathy_kd_kcal.toFixed(6),
+      r.breakdown.octanol_transfer_kcal.toFixed(6),
+      r.breakdown.interface_transfer_kcal.toFixed(6),
+      r.breakdown.beta_propensity_kcal.toFixed(6),
+      r.breakdown.helix_propensity_kcal.toFixed(6),
+      r.breakdown.proline_penalty_kcal.toFixed(6),
+      r.breakdown.delta_charge.toFixed(4),
+      r.breakdown.delta_aromatic,
+    ];
+    if (fusion) {
+      row.push(
+        fusion.plmScores[i]?.toFixed(6) ?? '',
+        fusion.plddtScores[i] !== null && fusion.plddtScores[i] !== undefined
+          ? fusion.plddtScores[i]!.toFixed(2)
+          : '',
+        fusion.result.gate_weights[i]?.toFixed(4) ?? '',
+        fusion.result.scores[i]?.toFixed(6) ?? '',
+      );
+    }
+    lines.push(row.map(csvEscape).join(','));
+  });
+  return lines.join('\n') + '\n';
+}
+
+export function generatePythonSnippet(opts: {
+  presetId: string | null;
+  sequence: string;
+  mutations: string[];
+  mode: ScoringMode;
+  offset: number;
+  scanAll: boolean;
+  fusionMode: 'none' | 'ungated' | 'af2_gated';
+}): string {
+  const { presetId, sequence, mutations, mode, offset, scanAll, fusionMode } = opts;
+  const seqExpr = presetId ? `PRESETS["${presetId}"].sequence` : `"${sequence.slice(0, 60)}${sequence.length > 60 ? '...' : ''}"`;
+  const offsetArg = offset !== 1 ? `, offset=${offset}` : '';
+  const modeArg = mode !== 'zs_additive' ? `, mode="${mode}"` : '';
+
+  if (fusionMode === 'af2_gated') {
+    return [
+      `from thermoidp import ${presetId ? 'PRESETS, ' : ''}score_mutations, fuse_af2_gated`,
+      ``,
+      `seq = ${seqExpr}`,
+      `thermo = [r.score for r in score_mutations(seq, mutants${modeArg}${offsetArg})]`,
+      `fused = fuse_af2_gated(plm_scores, thermo, plddt_scores)  # pLDDT >= 75 untouched`,
+    ].join('\n');
+  }
+
+  if (fusionMode === 'ungated') {
+    return [
+      `from thermoidp import ${presetId ? 'PRESETS, ' : ''}score_mutations, fuse_plm_scores`,
+      ``,
+      `seq = ${seqExpr}`,
+      `thermo = [r.score for r in score_mutations(seq, mutants${modeArg}${offsetArg})]`,
+      `fused = fuse_plm_scores(plm_scores, thermo, weight=0.20)`,
+    ].join('\n');
+  }
+
+  if (scanAll) {
+    return [
+      `from thermoidp import ${presetId ? 'PRESETS, ' : ''}scan_single_mutants`,
+      ``,
+      `seq = ${seqExpr}`,
+      `results = scan_single_mutants(seq${modeArg}${offsetArg})  # all ${19 * sequence.length} single substitutions`,
+    ].join('\n');
+  }
+
+  const mutPreview = mutations.slice(0, 5).map((m) => `"${m}"`).join(', ');
+  const mutList = mutations.length > 5 ? `[${mutPreview}, ...]` : `[${mutPreview || '"E22G"'}]`;
+  return [
+    `from thermoidp import ${presetId ? 'PRESETS, ' : ''}score_mutations`,
+    ``,
+    `seq = ${seqExpr}`,
+    `results = score_mutations(seq, ${mutList}${modeArg}${offsetArg})`,
+  ].join('\n');
+}
