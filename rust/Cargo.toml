@@ -9,7 +9,7 @@ description = "Native Rust statistical-mechanical accelerator and CALVADOS-2 coa
 readme = "README.md"
 homepage = "https://github.com/ChimdinduDenalexOrakwue/thermoidp"
 repository = "https://github.com/ChimdinduDenalexOrakwue/thermoidp"
-documentation = "https://doi.org/10.5281/zenodo.24708775"
+documentation = "https://doi.org/10.5281/zenodo.24708774"
 keywords = [
     "bioinformatics",
     "biophysics",

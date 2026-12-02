@@ -275,6 +275,48 @@ function assert(cond: boolean, msg: string): void {
     `Expected missing distinct AI score column rejection for plddt,mutant + 60,WT, got ${JSON.stringify(res5b)}`,
   );
 
+  // 5c. Reject unrecognized numeric metadata columns (NEVER infer coverage/id/index/depth/position as AI score!)
+  const coverageMetaCsv = ['mutant,coverage,plddt', 'WT,99,60'].join('\n');
+  const res5c = parseFusionTable(coverageMetaCsv);
+  assert(
+    res5c.rows.length === 0 &&
+      !res5c.hasPlddt &&
+      res5c.errors.length === 1 &&
+      res5c.errors[0].includes('"coverage"') &&
+      res5c.errors[0].includes('ai_score'),
+    `Expected unrecognized coverage column rejection, got ${JSON.stringify(res5c)}`,
+  );
+
+  // 5d. Reject numeric id column in all positions (id,mutant,plddt / mutant,id,plddt / id,plddt)
+  for (const [label, csv] of [
+    ['id,mutant,plddt', ['id,mutant,plddt', '1,WT,60'].join('\n')],
+    ['mutant,id,plddt', ['mutant,id,plddt', 'WT,1,60'].join('\n')],
+    ['id,plddt', ['id,plddt', '1,60'].join('\n')],
+    ['mutant,depth,reads,plddt', ['mutant,depth,reads,plddt', 'WT,120,450,60'].join('\n')],
+    ['mutant,position,plddt', ['mutant,position,plddt', 'WT,22,60'].join('\n')],
+    ['mutant,rank,plddt', ['mutant,rank,plddt', 'WT,5,60'].join('\n')],
+  ] as const) {
+    const resId = parseFusionTable(csv);
+    assert(
+      resId.rows.length === 0 && !resId.hasPlddt && resId.errors.length >= 1,
+      `Expected rejection for "${label}", got ${JSON.stringify(resId)}`,
+    );
+  }
+
+  // 5e. Reject headerless tables with numeric ID column (1,WT,60 / 1,60 / multi-row 1,WT,60 + 2,E22G,45 / 4-col headerless)
+  for (const [label, csv] of [
+    ['headerless 1,WT,60', '1,WT,60'],
+    ['headerless 1,60', '1,60'],
+    ['headerless multi-row numeric id', ['1,WT,60', '2,E22G,45'].join('\n')],
+    ['headerless 4-col', 'E22G,0.41,41.2,99'],
+  ] as const) {
+    const resNumId = parseFusionTable(csv);
+    assert(
+      resNumId.rows.length === 0 && !resNumId.hasPlddt && resNumId.errors.length >= 1,
+      `Expected rejection for "${label}", got ${JSON.stringify(resNumId)}`,
+    );
+  }
+
   // 6. Reject ragged / inconsistent row widths (NEVER silently drop 150 or substitute fallback confidence)
   const raggedHeaderlessCsv = ['K16A,2', 'E22G,3,150'].join('\n');
   const res6 = parseFusionTable(raggedHeaderlessCsv);
@@ -297,7 +339,7 @@ function assert(cond: boolean, msg: string): void {
     `Expected ragged row-width rejection for short row, got ${JSON.stringify(res6c)}`,
   );
 
-  // 7. Valid reordered 3-column CSV (plddt, mutant, ai_score) and valid headerless 3-column CSV
+  // 7. Valid reordered 3-column CSV, valid headerless 2-col & 3-col CSV, and recognized AI headers alongside extra id column
   const reorderedValidCsv = ['plddt,mutant,ai_score', '41.2,E22G,0.41', '42.8,D23N,0.58'].join('\n');
   const res7 = parseFusionTable(reorderedValidCsv);
   assert(
@@ -309,15 +351,49 @@ function assert(cond: boolean, msg: string): void {
       res7.rows[0].plddt === 41.2,
     `Reordered 3-col CSV failed: ${JSON.stringify(res7)}`,
   );
-  const headerless3ColCsv = ['E22G,0.41,41.2', 'D23N,0.58,42.8'].join('\n');
+  const headerless2ColCsv = ['K16A,-2.1', 'E22G,0.41'].join('\n');
+  const res7a = parseFusionTable(headerless2ColCsv);
+  assert(
+    res7a.errors.length === 0 &&
+      !res7a.hasPlddt &&
+      res7a.rows.length === 2 &&
+      res7a.rows[0].mutant === 'K16A' &&
+      res7a.rows[0].plmScore === -2.1 &&
+      res7a.rows[0].plddt === null,
+    `Headerless 2-col CSV failed: ${JSON.stringify(res7a)}`,
+  );
+  const headerless3ColCsv = ['K16A,-2.1,72', 'D23N,0.58,42.8'].join('\n');
   const res7b = parseFusionTable(headerless3ColCsv);
   assert(
-    res7b.errors.length === 0 && res7b.hasPlddt && res7b.rows.length === 2 && res7b.rows[1].plddt === 42.8,
+    res7b.errors.length === 0 &&
+      res7b.hasPlddt &&
+      res7b.rows.length === 2 &&
+      res7b.rows[0].plddt === 72 &&
+      res7b.rows[1].plddt === 42.8,
     `Headerless 3-col CSV failed: ${JSON.stringify(res7b)}`,
   );
+  const idPlusRecognizedCsv = ['id,mutant,esm2_650m,plddt', '1,K16A,-2.1,72', '2,E22G,0.41,45'].join('\n');
+  const res7c = parseFusionTable(idPlusRecognizedCsv);
+  assert(
+    res7c.errors.length === 0 &&
+      res7c.hasPlddt &&
+      res7c.plmColumnName === 'esm2_650m' &&
+      res7c.rows.length === 2 &&
+      res7c.rows[0].mutant === 'K16A' &&
+      res7c.rows[0].plmScore === -2.1 &&
+      res7c.rows[0].plddt === 72,
+    `id + recognized esm2_650m CSV failed: ${JSON.stringify(res7c)}`,
+  );
+  for (const colName of ['ai', 'score', 'dms_score', 'fitness', 'llr', 'log_likelihood', 'delta_ll', 'plm_score', 'zero_shot', 'gemme', 'prosst_2048', 'vespag', 'venusrem', 'prediction', 'pred', 'model_score']) {
+    const r = parseFusionTable(`variant,${colName}\nK16A,-1.5\n`);
+    assert(
+      r.errors.length === 0 && r.rows.length === 1 && r.rows[0].plmScore === -1.5,
+      `Recognized AI header "${colName}" failed: ${JSON.stringify(r)}`,
+    );
+  }
 
   console.log(
-    '  [PASS] parseFusionTable validation (missing pLM, headerless empty, pLDDT [0,100], missing distinct AI score col, ragged row widths, reordered/2-col/3-col valid)',
+    '  [PASS] parseFusionTable validation (missing pLM, headerless empty, pLDDT [0,100], missing/unrecognized AI col, numeric ID rejection, ragged row widths, reordered/2-col/3-col valid)',
   );
 }
 

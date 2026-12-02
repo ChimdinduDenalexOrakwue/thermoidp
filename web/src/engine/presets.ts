@@ -1,7 +1,7 @@
 /**
  * Built-in protein presets and verified ProteinGym v1.3 benchmark tables (Rev 2).
  * All benchmark metrics verified against ProteinGym v1.3 (217 assays, 2,465,767 variants)
- * and Zenodo DOI 10.5281/zenodo.24708775.
+ * and Zenodo DOI 10.5281/zenodo.24708774.
  */
 
 export interface QuickMutationPanel {
@@ -516,6 +516,6 @@ export const BIBTEX_CITATION = `@misc{orakwue2026thermoidp,
   title        = {Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Complementary Physics--pLM Fusion Across ProteinGym v1.3},
   year         = {2026},
   publisher    = {Zenodo},
-  doi          = {10.5281/zenodo.24708775},
-  url          = {https://doi.org/10.5281/zenodo.24708775}
+  doi          = {10.5281/zenodo.24708774},
+  url          = {https://doi.org/10.5281/zenodo.24708774}
 }`;

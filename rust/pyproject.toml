@@ -43,7 +43,7 @@ dependencies = []
 [project.urls]
 Homepage = "https://github.com/ChimdinduDenalexOrakwue/thermoidp"
 Repository = "https://github.com/ChimdinduDenalexOrakwue/thermoidp"
-Documentation = "https://doi.org/10.5281/zenodo.24708775"
+Documentation = "https://doi.org/10.5281/zenodo.24708774"
 
 [tool.maturin]
 module-name = "thermoidp_rs"

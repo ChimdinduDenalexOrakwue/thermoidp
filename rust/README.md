@@ -1,6 +1,6 @@
 # `thermoidp-rs`
 
-Native Rust statistical-mechanical free-energy accelerator and **CALVADOS-2** coarse-grained Langevin MD / Zwanzig FEP engine for **[ThermoIDP](https://doi.org/10.5281/zenodo.24708775)**.
+Native Rust statistical-mechanical free-energy accelerator and **CALVADOS-2** coarse-grained Langevin MD / Zwanzig FEP engine for **[ThermoIDP](https://doi.org/10.5281/zenodo.24708774)**.
 
 - **Zero `unsafe` core:** All biophysical scoring, pLM fusion, CALVADOS-2 Langevin MD, and standalone CLI modules enforce `#![forbid(unsafe_code)]`.
 - **Exact `< 1e-12` numerical parity:** Exact port of the audited White Lab Wimley–White (1996) + Kyte–Doolittle (1982) + Chou–Fasman (1978) + Pace–Scholtz (1998) scales and the $O(L) + O(mk + m^2)$ incremental scorer (`ZS_Additive`, `ZS_2Macro`, `ZS_3Macro`).
@@ -87,6 +87,6 @@ cargo test --release
 
 **Chimdindu Denalex Orakwue**
 
-- Technical Note (Zenodo): https://doi.org/10.5281/zenodo.24708775
+- Technical Note (Zenodo): https://doi.org/10.5281/zenodo.24708774
 - Repository: https://github.com/ChimdinduDenalexOrakwue/thermoidp
 - License: MIT

@@ -211,7 +211,7 @@ export default function App() {
                 Python
               </a>
               <a
-                href="https://doi.org/10.5281/zenodo.24708775"
+                href="https://doi.org/10.5281/zenodo.24708774"
                 target="_blank"
                 rel="noreferrer"
                 className="nav-link"
@@ -234,7 +234,7 @@ export default function App() {
           </div>
 
           <div className="mobile-header-links">
-            <a href="https://doi.org/10.5281/zenodo.24708775" target="_blank" rel="noreferrer">
+            <a href="https://doi.org/10.5281/zenodo.24708774" target="_blank" rel="noreferrer">
               Paper
             </a>
             <a
@@ -272,7 +272,7 @@ export default function App() {
                     Try a mutation ↓
                   </a>
                   <a
-                    href="https://doi.org/10.5281/zenodo.24708775"
+                    href="https://doi.org/10.5281/zenodo.24708774"
                     target="_blank"
                     rel="noreferrer"
                     className="facts-paper-link"

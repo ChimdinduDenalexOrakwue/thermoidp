@@ -15,6 +15,6 @@ npm run dev           # Local dev server
 
 ## Links
 
-- **Paper (Zenodo):** https://doi.org/10.5281/zenodo.24708775
+- **Paper (Zenodo):** https://doi.org/10.5281/zenodo.24708774
 - **GitHub:** https://github.com/ChimdinduDenalexOrakwue/thermoidp
 - **Author:** Denalex Orakwue (https://x.com/denalexorakwue) · CC BY 4.0 / MIT

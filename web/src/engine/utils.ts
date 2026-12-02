@@ -55,74 +55,217 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     };
   }
 
-  // Detect header row: treat row 0 as data if 2nd column is numeric OR 1st column is a mutation token
-  const mutantTokenRe = /^(?:WT|[A-Za-z]-?\d+[A-Za-z](?:[:+][A-Za-z]-?\d+[A-Za-z])*)$/;
-  const secondRaw = firstCols[1]?.trim() ?? '';
-  const secondIsNum = firstCols.length >= 2 && secondRaw !== '' && Number.isFinite(Number(secondRaw));
+  // Detect header row vs headerless data row.
+  // A row is treated as headerless data iff column 0 is a valid mutation token OR any cell in row 0 is purely numeric
+  // (e.g. a numeric ID column like "1,WT,60" or "1,60" is never treated as a header row).
+  const mutantTokenRe = /^(?:WT|[A-Za-z]-?\d+[A-Za-z](?:[:+][A-Za-z]-?\d+[A-Za-z])*)$/i;
+  const isNumericCell = (s: string) => s !== '' && Number.isFinite(Number(s));
   const firstLooksLikeMutant = firstCols.length >= 1 && mutantTokenRe.test(firstCols[0].trim());
+  const firstHasNumeric = firstCols.some((c) => isNumericCell(c.trim()));
 
-  const isMutantHeader = (c: string) => c === 'mutant' || c === 'mutation' || c === 'variant';
-  const isPlddtHeader = (c: string) => c.includes('plddt') || c.includes('confidence') || c === 'af2';
-  const isPlmHeader = (c: string) =>
-    c.includes('plm') ||
-    c.includes('score') ||
-    c.includes('esm') ||
-    c.includes('venus') ||
-    c.includes('prosst') ||
-    c.includes('gemme') ||
-    c.includes('vespa') ||
-    c.includes('model');
+  const normalizeHeader = (c: string) => c.trim().toLowerCase().replace(/[\s\-]+/g, '_');
 
-  if (!secondIsNum && !firstLooksLikeMutant) {
+  const MUTANT_HEADERS = new Set([
+    'mutant',
+    'mutation',
+    'variant',
+    'mut',
+    'substitution',
+    'substitutions',
+    'variant_id',
+    'mutant_id',
+    'mutation_id',
+    'variant_name',
+    'mutant_name',
+    'mutation_name',
+  ]);
+
+  const AI_SCORE_EXACT_HEADERS = new Set([
+    'ai',
+    'ai_score',
+    'score',
+    'scores',
+    'dms_score',
+    'fitness',
+    'fitness_score',
+    'llr',
+    'log_likelihood',
+    'log_likelihood_ratio',
+    'delta_ll',
+    'delta_llr',
+    'dllr',
+    'plm',
+    'plm_score',
+    'zero_shot',
+    'zero_shot_score',
+    'zs_score',
+    'prediction',
+    'pred',
+    'pred_score',
+    'predicted_score',
+    'model_score',
+    'model_pred',
+    'model_prediction',
+    'esm',
+    'esm1b',
+    'esm1v',
+    'esm2',
+    'esm2_650m',
+    'esm2_3b',
+    'esm2_15b',
+    'esmc',
+    'esmc_300m',
+    'esmc_600m',
+    'gemme',
+    'prosst',
+    'prosst_2048',
+    'vespa',
+    'vespag',
+    'venusrem',
+    'tranception',
+    'trancepteve',
+    'saprot',
+    'sa_prot',
+    'poet',
+    'evmutation',
+    'eve',
+    'esm_if',
+    'esm_if1',
+    'proteinmpnn',
+    'mpnn',
+    'alphamissense',
+    'am_score',
+    'am_pathogenicity',
+  ]);
+
+  const AI_SCORE_PREFIXES = [
+    'ai_score',
+    'plm_score',
+    'dms_score',
+    'model_score',
+    'zero_shot',
+    'log_likelihood',
+    'delta_ll',
+    'esm1',
+    'esm2',
+    'esmc',
+    'esm_',
+    'gemme',
+    'prosst',
+    'vespag',
+    'venusrem',
+    'tranception',
+    'trancepteve',
+    'saprot',
+    'alphamissense',
+    'proteinmpnn',
+    'evmutation',
+  ];
+
+  const ACCEPTED_AI_HEADERS_HINT = 'ai_score, score, plm_score, dms_score, fitness, llr, esm2, esmc, gemme, prosst, vespag, venusrem, prediction';
+
+  const isMutantHeader = (norm: string) => MUTANT_HEADERS.has(norm);
+  const isPlddtHeader = (norm: string) =>
+    norm === 'plddt' ||
+    norm === 'af2' ||
+    norm === 'alphafold' ||
+    norm.includes('plddt') ||
+    norm.includes('confidence') ||
+    norm.startsWith('af2_') ||
+    norm.endsWith('_af2');
+  const isAiScoreHeader = (norm: string) => {
+    if (!norm || isMutantHeader(norm) || isPlddtHeader(norm)) return false;
+    if (AI_SCORE_EXACT_HEADERS.has(norm)) return true;
+    return AI_SCORE_PREFIXES.some((prefix) => norm.startsWith(prefix));
+  };
+
+  let isHeadered = false;
+  if (!firstHasNumeric && !firstLooksLikeMutant) {
+    isHeadered = true;
     startRow = 1;
-    const lower = firstCols.map((c) => c.toLowerCase());
+    const normalized = firstCols.map(normalizeHeader);
 
-    const plddtCand = lower.findIndex((c) => isPlddtHeader(c));
+    const plddtCand = normalized.findIndex((c) => isPlddtHeader(c));
     if (plddtCand >= 0) plddtIdx = plddtCand;
 
-    const mCand = lower.findIndex((c, i) => i !== plddtIdx && isMutantHeader(c));
-    if (mCand >= 0) {
-      mutIdx = mCand;
-    } else {
-      const mutFallback = lower.findIndex((c, i) => c !== '' && i !== plddtIdx && !isPlddtHeader(c));
-      if (mutFallback < 0) {
-        return {
-          rows: [],
-          hasPlddt: false,
-          plmColumnName,
-          errors: [
-            'Header is missing a mutation column and a distinct numeric AI score column (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt").',
-          ],
-        };
-      }
-      mutIdx = mutFallback;
+    const mCand = normalized.findIndex((c, i) => i !== plddtIdx && isMutantHeader(c));
+    const plmCand = normalized.findIndex(
+      (c, i) => i !== mCand && i !== plddtIdx && isAiScoreHeader(c),
+    );
+
+    const unrecognized = firstCols.filter(
+      (_, i) => i !== mCand && i !== plmCand && i !== plddtIdx && firstCols[i].trim() !== '',
+    );
+
+    if (mCand < 0 && plmCand < 0) {
+      const unrecNote =
+        unrecognized.length > 0
+          ? ` Unrecognized column(s): ${unrecognized.map((u) => `"${u}"`).join(', ')}.`
+          : '';
+      return {
+        rows: [],
+        hasPlddt: false,
+        plmColumnName,
+        errors: [
+          `Header is missing a recognized mutation column (e.g. "mutant", "mutation", "variant") and a distinct numeric AI score column (accepted headers: ${ACCEPTED_AI_HEADERS_HINT}).${unrecNote}`,
+        ],
+      };
     }
 
-    const plmCand = lower.findIndex(
-      (c, i) => i !== mutIdx && i !== plddtIdx && !isPlddtHeader(c) && isPlmHeader(c),
-    );
-    if (plmCand >= 0) {
-      plmIdx = plmCand;
-      plmColumnName = firstCols[plmCand];
-    } else {
-      const fallback = lower.findIndex(
-        (c, i) => c !== '' && i !== mutIdx && i !== plddtIdx && !isPlddtHeader(c),
-      );
-      if (fallback < 0) {
+    if (mCand < 0) {
+      const unrecNote =
+        unrecognized.length > 0
+          ? ` Unrecognized column(s): ${unrecognized.map((u) => `"${u}"`).join(', ')} cannot be assumed to be mutation labels.`
+          : '';
+      return {
+        rows: [],
+        hasPlddt: false,
+        plmColumnName,
+        errors: [
+          `Header is missing a recognized mutation column (expected e.g. "mutant", "mutation", or "variant").${unrecNote}`,
+        ],
+      };
+    }
+
+    mutIdx = mCand;
+
+    if (plmCand < 0) {
+      if (unrecognized.length > 0) {
         return {
           rows: [],
           hasPlddt: false,
           plmColumnName,
           errors: [
-            'Header is missing a distinct numeric AI score column separate from mutant and pLDDT/confidence columns (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt").',
+            `Header has no recognized AI score column — unrecognized column(s) ${unrecognized.map((u) => `"${u}"`).join(', ')} will not be interpreted as AI scores. Rename your AI score column to a recognized header (e.g. ${ACCEPTED_AI_HEADERS_HINT}).`,
           ],
         };
       }
-      plmIdx = fallback;
-      plmColumnName = firstCols[plmIdx];
+      return {
+        rows: [],
+        hasPlddt: false,
+        plmColumnName,
+        errors: [
+          `Header is missing a distinct numeric AI score column separate from mutant and pLDDT/confidence columns (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt"; accepted AI score headers: ${ACCEPTED_AI_HEADERS_HINT}).`,
+        ],
+      };
     }
-  } else if (expectedCols >= 3) {
-    plddtIdx = 2;
+
+    plmIdx = plmCand;
+    plmColumnName = firstCols[plmCand];
+  } else {
+    if (expectedCols > 3) {
+      return {
+        rows: [],
+        hasPlddt: false,
+        plmColumnName,
+        errors: [
+          `Row 1: headerless tables support only 2 columns (mutant, ai_score) or 3 columns (mutant, ai_score, plddt), found ${expectedCols}. Add a header row so ThermoIDP can identify each column.`,
+        ],
+      };
+    }
+    if (expectedCols === 3) {
+      plddtIdx = 2;
+    }
   }
 
   // Enforce consistent row widths across all rows (never silently drop extra columns or substitute fallback confidence)
@@ -152,6 +295,18 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     const mutant = cols[mutIdx]?.trim() ?? '';
     if (!mutant) {
       errors.push(`Row ${r + 1}: missing mutation name.`);
+      continue;
+    }
+    if (isNumericCell(mutant)) {
+      errors.push(
+        `Row ${r + 1}: column ${mutIdx + 1} ("${mutant}") is numeric rather than a mutation label (e.g. "WT", "E22G", or "E22G:D23N"). If your table includes an ID column, add column headers (e.g. "id, mutant, ai_score, plddt") or remove the ID column.`,
+      );
+      continue;
+    }
+    if (!isHeadered && !mutantTokenRe.test(mutant)) {
+      errors.push(
+        `Row ${r + 1}: "${mutant}" is not a valid mutation label (expected e.g. "WT", "E22G", or "E22G:D23N"). Add a header row if row 1 contains column names.`,
+      );
       continue;
     }
     const rawPlm = cols[plmIdx]?.trim() ?? '';

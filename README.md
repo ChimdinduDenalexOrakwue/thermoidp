@@ -3,7 +3,7 @@
 [![Web App](https://img.shields.io/badge/web-thermoidp.com-C84B31)](https://thermoidp.com)
 [![PyPI](https://img.shields.io/pypi/v/thermoidp?color=2457C5)](https://pypi.org/project/thermoidp/)
 [![Rust Accelerator](https://img.shields.io/pypi/v/thermoidp-rs?label=thermoidp-rs&color=C84B31)](https://pypi.org/project/thermoidp-rs/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24708775.svg)](https://doi.org/10.5281/zenodo.24708775)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24708774.svg)](https://doi.org/10.5281/zenodo.24708774)
 [![CI](https://github.com/ChimdinduDenalexOrakwue/thermoidp/actions/workflows/ci.yml/badge.svg)](https://github.com/ChimdinduDenalexOrakwue/thermoidp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-47505E)](LICENSE)
 
@@ -105,7 +105,7 @@ cd rust && cargo run --release -- calvados2 --preset A4_HUMAN --temp 298 --ph 7.
 | [`rust/`](rust/) | `#![forbid(unsafe_code)]` Rust accelerator (`78.8×–94.2×` speedup, `1.42e-14` max parity error across 18,504 amyloid variants) + **CALVADOS-2** Langevin MD / Zwanzig FEP ([`rust/README.md`](rust/README.md)). |
 | [`web/`](web/) | Client-side interactive scorer powering **[thermoidp.com](https://thermoidp.com)** (`3.55e-15` max TS-vs-Python parity error). |
 | **All-217 Eval Artifacts** | [Release `v0.1.0-eval-artifacts`](https://github.com/ChimdinduDenalexOrakwue/thermoidp/releases/tag/v0.1.0-eval-artifacts) — complete 217-assay scores (`ThermoIDP_v1_3_all217_scores.zip`), `all_217_eval_detailed.json`, `fusion_217_summary.json`, `proteingym_v1_3_per_dms.csv`, `PG_DMS_Spearman_baselines.csv`, and `SHA256SUMS.txt`. |
-| **Preprint (Zenodo)** | [DOI: 10.5281/zenodo.24708775](https://doi.org/10.5281/zenodo.24708775) — *Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Complementary Physics–pLM Fusion Across ProteinGym v1.3*. |
+| **Preprint (Zenodo)** | [DOI: 10.5281/zenodo.24708774](https://doi.org/10.5281/zenodo.24708774) — *Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Complementary Physics–pLM Fusion Across ProteinGym v1.3*. |
 
 ### Sister Projects
 - **[ThermoAb](https://github.com/ChimdinduDenalexOrakwue/thermoab)** ([thermoab.dev](https://thermoab.dev) · [DOI: 10.5281/zenodo.24727881](https://doi.org/10.5281/zenodo.24727881)) — Signed 3D axial electrostatics and physics-guided antibody developability.
@@ -114,6 +114,6 @@ cd rust && cargo run --release -- calvados2 --preset A4_HUMAN --temp 298 --ph 7.
 
 ### Citation & License
 
-> Chimdindu Denalex Orakwue (2026). *Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Complementary Physics–pLM Fusion Across ProteinGym v1.3*. Zenodo. https://doi.org/10.5281/zenodo.24708775
+> Chimdindu Denalex Orakwue (2026). *Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Complementary Physics–pLM Fusion Across ProteinGym v1.3*. Zenodo. https://doi.org/10.5281/zenodo.24708774
 
 **Author:** Chimdindu Denalex Orakwue ([ORCID: 0009-0003-9851-042X](https://orcid.org/0009-0003-9851-042X)) · **License:** [MIT](LICENSE)
