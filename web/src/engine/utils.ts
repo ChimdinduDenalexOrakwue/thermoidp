@@ -38,6 +38,7 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
   const delim = lines[0].includes('\t') ? '\t' : ',';
   const splitLine = (ln: string) => ln.split(delim).map((c) => c.trim().replace(/^"|"$/g, ''));
   const firstCols = splitLine(lines[0]);
+  const expectedCols = firstCols.length;
 
   let mutIdx = 0;
   let plmIdx = 1;
@@ -45,43 +46,97 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
   let plmColumnName = 'plm_score';
   let startRow = 0;
 
+  if (expectedCols < 2) {
+    return {
+      rows: [],
+      hasPlddt: false,
+      plmColumnName,
+      errors: [`Row 1: expected at least 2 columns (mutant, AI score), found ${expectedCols}.`],
+    };
+  }
+
   // Detect header row: treat row 0 as data if 2nd column is numeric OR 1st column is a mutation token
   const mutantTokenRe = /^(?:WT|[A-Za-z]-?\d+[A-Za-z](?:[:+][A-Za-z]-?\d+[A-Za-z])*)$/;
   const secondRaw = firstCols[1]?.trim() ?? '';
   const secondIsNum = firstCols.length >= 2 && secondRaw !== '' && Number.isFinite(Number(secondRaw));
   const firstLooksLikeMutant = firstCols.length >= 1 && mutantTokenRe.test(firstCols[0].trim());
+
+  const isMutantHeader = (c: string) => c === 'mutant' || c === 'mutation' || c === 'variant';
+  const isPlddtHeader = (c: string) => c.includes('plddt') || c.includes('confidence') || c === 'af2';
+  const isPlmHeader = (c: string) =>
+    c.includes('plm') ||
+    c.includes('score') ||
+    c.includes('esm') ||
+    c.includes('venus') ||
+    c.includes('prosst') ||
+    c.includes('gemme') ||
+    c.includes('vespa') ||
+    c.includes('model');
+
   if (!secondIsNum && !firstLooksLikeMutant) {
     startRow = 1;
     const lower = firstCols.map((c) => c.toLowerCase());
-    const mCand = lower.findIndex((c) => c === 'mutant' || c === 'mutation' || c === 'variant');
-    if (mCand >= 0) mutIdx = mCand;
 
-    const plddtCand = lower.findIndex((c) => c.includes('plddt') || c.includes('confidence') || c === 'af2');
+    const plddtCand = lower.findIndex((c) => isPlddtHeader(c));
     if (plddtCand >= 0) plddtIdx = plddtCand;
 
+    const mCand = lower.findIndex((c, i) => i !== plddtIdx && isMutantHeader(c));
+    if (mCand >= 0) {
+      mutIdx = mCand;
+    } else {
+      const mutFallback = lower.findIndex((c, i) => c !== '' && i !== plddtIdx && !isPlddtHeader(c));
+      if (mutFallback < 0) {
+        return {
+          rows: [],
+          hasPlddt: false,
+          plmColumnName,
+          errors: [
+            'Header is missing a mutation column and a distinct numeric AI score column (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt").',
+          ],
+        };
+      }
+      mutIdx = mutFallback;
+    }
+
     const plmCand = lower.findIndex(
-      (c, i) =>
-        i !== mutIdx &&
-        i !== plddtIdx &&
-        (c.includes('plm') ||
-          c.includes('score') ||
-          c.includes('esm') ||
-          c.includes('venus') ||
-          c.includes('prosst') ||
-          c.includes('gemme') ||
-          c.includes('vespa') ||
-          c.includes('model')),
+      (c, i) => i !== mutIdx && i !== plddtIdx && !isPlddtHeader(c) && isPlmHeader(c),
     );
     if (plmCand >= 0) {
       plmIdx = plmCand;
       plmColumnName = firstCols[plmCand];
     } else {
-      const fallback = firstCols.findIndex((_, i) => i !== mutIdx && i !== plddtIdx);
-      plmIdx = fallback >= 0 ? fallback : 1;
-      plmColumnName = firstCols[plmIdx] ?? 'plm_score';
+      const fallback = lower.findIndex(
+        (c, i) => c !== '' && i !== mutIdx && i !== plddtIdx && !isPlddtHeader(c),
+      );
+      if (fallback < 0) {
+        return {
+          rows: [],
+          hasPlddt: false,
+          plmColumnName,
+          errors: [
+            'Header is missing a distinct numeric AI score column separate from mutant and pLDDT/confidence columns (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt").',
+          ],
+        };
+      }
+      plmIdx = fallback;
+      plmColumnName = firstCols[plmIdx];
     }
-  } else if (firstCols.length >= 3) {
+  } else if (expectedCols >= 3) {
     plddtIdx = 2;
+  }
+
+  // Enforce consistent row widths across all rows (never silently drop extra columns or substitute fallback confidence)
+  const widthErrors: string[] = [];
+  for (let r = 1; r < lines.length; r++) {
+    const cols = splitLine(lines[r]);
+    if (cols.length !== expectedCols) {
+      widthErrors.push(
+        `Row ${r + 1}: inconsistent row width (${cols.length} column${cols.length === 1 ? '' : 's'}, expected ${expectedCols} to match row 1). All rows must have the same number of columns.`,
+      );
+    }
+  }
+  if (widthErrors.length > 0) {
+    return { rows: [], hasPlddt: false, plmColumnName, errors: widthErrors };
   }
 
   const rows: ParsedFusionRow[] = [];

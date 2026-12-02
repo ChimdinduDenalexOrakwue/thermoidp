@@ -259,7 +259,66 @@ function assert(cond: boolean, msg: string): void {
   const res4 = parseFusionTable(twoColCsv);
   assert(res4.errors.length === 0 && !res4.hasPlddt && res4.rows.length === 2 && res4.rows[0].plddt === null, `2-col CSV failed: ${JSON.stringify(res4)}`);
 
-  console.log('  [PASS] parseFusionTable validation (missing pLM, headerless empty, pLDDT 150/-5/NaN/empty, [0,100] bounds, 2-col fallback)');
+  // 5. Reject missing distinct numeric AI score column (NEVER parse pLDDT 60 as AI score +60.000)
+  const missingAiColCsv = ['mutant,plddt', 'WT,60'].join('\n');
+  const res5 = parseFusionTable(missingAiColCsv);
+  assert(
+    res5.rows.length === 0 && !res5.hasPlddt && res5.errors.length === 1 && res5.errors[0].toLowerCase().includes('distinct numeric ai score column'),
+    `Expected missing distinct AI score column rejection for mutant,plddt + WT,60, got ${JSON.stringify(res5)}`,
+  );
+
+  // 5b. Reversed header without distinct AI score column (plddt,mutant + 60,WT)
+  const reversedMissingAiColCsv = ['plddt,mutant', '60,WT'].join('\n');
+  const res5b = parseFusionTable(reversedMissingAiColCsv);
+  assert(
+    res5b.rows.length === 0 && res5b.errors.length === 1 && res5b.errors[0].toLowerCase().includes('distinct numeric ai score column'),
+    `Expected missing distinct AI score column rejection for plddt,mutant + 60,WT, got ${JSON.stringify(res5b)}`,
+  );
+
+  // 6. Reject ragged / inconsistent row widths (NEVER silently drop 150 or substitute fallback confidence)
+  const raggedHeaderlessCsv = ['K16A,2', 'E22G,3,150'].join('\n');
+  const res6 = parseFusionTable(raggedHeaderlessCsv);
+  assert(
+    res6.rows.length === 0 && !res6.hasPlddt && res6.errors.length === 1 && res6.errors[0].toLowerCase().includes('inconsistent row width'),
+    `Expected ragged row-width rejection for K16A,2 + E22G,3,150, got ${JSON.stringify(res6)}`,
+  );
+
+  // 6b. Reject ragged row width with header (2-col header, 3-col data row) and reverse (3-col -> 2-col)
+  const raggedHeaderCsv = ['mutant,ai_score', 'K16A,2', 'E22G,3,150'].join('\n');
+  const res6b = parseFusionTable(raggedHeaderCsv);
+  assert(
+    res6b.rows.length === 0 && res6b.errors.length === 1 && res6b.errors[0].toLowerCase().includes('inconsistent row width'),
+    `Expected ragged row-width rejection for headered ragged table, got ${JSON.stringify(res6b)}`,
+  );
+  const raggedShortRowCsv = ['mutant,ai_score,plddt', 'E22G,3,45', 'K16A,2'].join('\n');
+  const res6c = parseFusionTable(raggedShortRowCsv);
+  assert(
+    res6c.rows.length === 0 && res6c.errors.length === 1 && res6c.errors[0].toLowerCase().includes('inconsistent row width'),
+    `Expected ragged row-width rejection for short row, got ${JSON.stringify(res6c)}`,
+  );
+
+  // 7. Valid reordered 3-column CSV (plddt, mutant, ai_score) and valid headerless 3-column CSV
+  const reorderedValidCsv = ['plddt,mutant,ai_score', '41.2,E22G,0.41', '42.8,D23N,0.58'].join('\n');
+  const res7 = parseFusionTable(reorderedValidCsv);
+  assert(
+    res7.errors.length === 0 &&
+      res7.hasPlddt &&
+      res7.rows.length === 2 &&
+      res7.rows[0].mutant === 'E22G' &&
+      res7.rows[0].plmScore === 0.41 &&
+      res7.rows[0].plddt === 41.2,
+    `Reordered 3-col CSV failed: ${JSON.stringify(res7)}`,
+  );
+  const headerless3ColCsv = ['E22G,0.41,41.2', 'D23N,0.58,42.8'].join('\n');
+  const res7b = parseFusionTable(headerless3ColCsv);
+  assert(
+    res7b.errors.length === 0 && res7b.hasPlddt && res7b.rows.length === 2 && res7b.rows[1].plddt === 42.8,
+    `Headerless 3-col CSV failed: ${JSON.stringify(res7b)}`,
+  );
+
+  console.log(
+    '  [PASS] parseFusionTable validation (missing pLM, headerless empty, pLDDT [0,100], missing distinct AI score col, ragged row widths, reordered/2-col/3-col valid)',
+  );
 }
 
 console.log(
