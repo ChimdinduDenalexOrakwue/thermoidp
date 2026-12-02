@@ -252,13 +252,13 @@ function StructuralTransitionGatingSvg({
         0
       </text>
       <text x={xOf(50)} y="212" textAnchor="middle" fill="#646E7D" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
-        50 · Low conf.
+        50 · Low
       </text>
       <text x={xOf(75)} y="212" textAnchor="middle" fill="#14181F" fontSize="9.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
         75 · Cutoff
       </text>
       <text x={xOf(100)} y="212" textAnchor="end" fill="#646E7D" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
-        100 · High conf.
+        100 · High
       </text>
     </svg>
   );

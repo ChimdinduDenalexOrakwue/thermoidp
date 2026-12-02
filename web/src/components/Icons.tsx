@@ -520,16 +520,16 @@ export function FixedFoldRegimeSvg() {
       <circle cx="62" cy="48" r="2.6" fill="#14181F" stroke="#FFFFFF" strokeWidth="1.1" />
 
       <text x="102" y="35" fill="#2457C5" fontSize="10.5" fontWeight="600" letterSpacing="0.06em" fontFamily="IBM Plex Mono, monospace">
-        FIXED 3D SHAPE · ALPHAFOLD CONFIDENCE ≥ 75
+        HIGH CONFIDENCE · ALPHAFOLD pLDDT ≥ 75
       </text>
 
-      {/* Weight bar: 100% AI */}
+      {/* Weight bar: z-scored AI model (0% physics) */}
       <rect x="102" y="45" width="432" height="10" fill="#2457C5" />
       <text x="102" y="72" fill="#14181F" fontSize="12" fontWeight="600" fontFamily="Instrument Sans, sans-serif">
-        100% AI model
+        z-scored AI model
       </text>
       <text x="534" y="72" textAnchor="end" fill="#646E7D" fontSize="11.5" fontFamily="Instrument Sans, sans-serif">
-        Chemistry switches off (0%)
+        Physics weight = 0%
       </text>
     </svg>
   );
@@ -555,7 +555,7 @@ export function FlexibleStrandRegimeSvg() {
       <rect x="50" y="32.5" width="6" height="6" fill="#FFFFFF" stroke="#14181F" strokeWidth="1.15" />
 
       <text x="102" y="35" fill="#A63923" fontSize="10.5" fontWeight="600" letterSpacing="0.06em" fontFamily="IBM Plex Mono, monospace">
-        FLEXIBLE STRAND · ALPHAFOLD CONFIDENCE &lt; 75
+        LOW CONFIDENCE · ALPHAFOLD pLDDT &lt; 75
       </text>
 
       {/* Weight bar: AI + ThermoIDP chemistry active */}
