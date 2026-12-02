@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 585" width="1260" height="585" role="img" aria-label="ThermoIDP ProteinGym v1.3 Amyloid Clumping Accuracy and Zero-Shot AI Model Fusion">
   <rect x="1" y="1" width="1258" height="583" rx="12" fill="#F7F6F2" stroke="#DDD8CE" stroke-width="1.5"/>
   <text x="30" y="38" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#1B1F23">ThermoIDP: Disordered-Protein Clumping Physics &amp; Zero-Shot AI Fusion</text>
-  <text x="30" y="60" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.2" fill="#4B5563">ProteinGym v1.3 (217 assays, 2,465,767 mutations, 88.6 s on 1 CPU) · Zero learned parameters · Zero DMS training labels</text>
+  <text x="30" y="60" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.2" fill="#4B5563">ProteinGym v1.3 (217 assays, 2,465,767 mutations, 88.6 s on 1 CPU) · Zero learned parameters · Zero mutation-assay labels</text>
   <line x1="30" y1="73" x2="1230" y2="73" stroke="#DDD8CE" stroke-width="1"/>
   <text x="30" y="96" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1B1F23">A. Disordered Amyloid Clumping: #1 of 97 Models (Mean |ρ|)</text>
   <rect x="30" y="108" width="582" height="428" rx="6" fill="#FFFFFF" stroke="#D6D1C6" stroke-width="1.2"/>
@@ -17,11 +17,11 @@
   <text x="514.0" y="444" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" fill="#6B7280">0.60</text>
   <text x="369.0" y="461" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4B5563">Mean Sign-Invariant Spearman |ρ| (Aβ42, TDP-43, α-Synuclein)</text>
   <text x="204" y="149" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#1B1F23">ThermoIDP + CG</text>
-  <text x="204" y="161" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" fill="#6B7280">Chemistry + 3D sim · #1</text>
+  <text x="204" y="161" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" fill="#6B7280">3D coarse-grained sim · #1</text>
   <rect x="214" y="141" width="285.3" height="20" rx="3" fill="#C84B31"/>
   <text x="506.3" y="155" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#C84B31">0.5706  #1</text>
   <text x="204" y="185" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#1B1F23">ThermoIDP Default</text>
-  <text x="204" y="197" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" fill="#6B7280">ZS_Additive (0 params)</text>
+  <text x="204" y="197" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" fill="#6B7280">Sequence-only (0 params)</text>
   <rect x="214" y="177" width="269.1" height="20" rx="3" fill="#D96B4F"/>
   <text x="490.1" y="191" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#C84B31">0.5382</text>
   <text x="204" y="221" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="600" fill="#334155">ProSST-2048</text>
@@ -51,7 +51,7 @@
   <rect x="46" y="476" width="550" height="46" rx="6" fill="#FDF3F0" stroke="#E8B8AC" stroke-width="1"/>
   <text x="58" y="494" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#C84B31">Per-Protein Breakdown (18,504 variants, ThermoIDP + CALVADOS-2):</text>
   <text x="58" y="511" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" fill="#1B1F23">Aβ42: +0.4747  ·  TDP-43: −0.7241*  ·  α-Syn: +0.5131  (*inverse yeast toxicity)</text>
-  <text x="636" y="96" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1B1F23">B. Zero-Shot AI Fusion: 6 of 6 Frontier AI Models Lifted (0 DMS Labels)</text>
+  <text x="636" y="96" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1B1F23">B. Zero-Shot AI Fusion: 6 of 6 Frontier AI Models Improved (0 Training Labels)</text>
   <rect x="636" y="108" width="594" height="428" rx="6" fill="#FFFFFF" stroke="#D6D1C6" stroke-width="1.2"/>
   <text x="654" y="132" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#1D4ED8">1. Sequence-Only AI Models (+0.2·ThermoIDP, All 217 Assays — No AF2)</text>
   <text x="654" y="146" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" fill="#6B7280">Adds missing thermodynamic stability (+0.035 to +0.041) directly from sequence</text>
@@ -71,7 +71,7 @@
   <text x="872.5" y="246" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.8" font-weight="700" fill="#047857">+0.0052</text>
   <text x="930.5" y="246" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" fill="#4B5563">139/217 wins</text>
   <line x1="654" y1="274" x2="1212" y2="274" stroke="#ECE8E0" stroke-width="1.2"/>
-  <text x="654" y="296" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#C84B31">2. AlphaFold2-Gated Fusion (AF2Mut_corr, pLDDT &lt; 75 — Amyloid-3 Signed ρ)</text>
+  <text x="654" y="296" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#C84B31">2. AlphaFold2-Gated Fusion (pLDDT &lt; 75 — 3 Amyloid Assays, Signed ρ)</text>
   <text x="654" y="310" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" fill="#6B7280">Applies chemistry on flexible sites only; folded cores (≥ 75) stay 100% AI</text>
   <text x="758" y="336" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="600" fill="#1B1F23">VenusREM (#1)</text>
   <text x="758" y="348" text-anchor="end" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.3" fill="#6B7280">0.509 → 0.551</text>
@@ -95,6 +95,6 @@
   <text x="847.9" y="446" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" fill="#4B5563">P&gt;0=0.985 · 217: 0.4554</text>
   <rect x="652" y="476" width="562" height="46" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
   <text x="664" y="494" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="700" fill="#047857">Safety Guarantee on Folded Proteins (161 globular assays, pLDDT ≥ 85):</text>
-  <text x="664" y="511" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.2" fill="#1B1F23">AF2Mut_corr gate weight = 0 on folded cores → Δρ = −0.0003 (virtually untouched)</text>
+  <text x="664" y="511" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.2" fill="#1B1F23">AlphaFold2 gate weight = 0 on folded cores → Δρ = −0.0003 (virtually untouched)</text>
   <text x="30" y="569" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.4" fill="#6B7280">Verified source data: ProteinGym v1.3 (217 assays, 2,465,767 variants, 5,000 bootstraps) · Zenodo DOI 10.5281/zenodo.24708775 · thermoidp.com</text>
 </svg>

@@ -40,8 +40,8 @@ export function ReferenceDrawersAndFooter() {
                 <div className="limitations-grid">
                   <div>
                     <strong>TDP-43 toxicity direction:</strong> In the Bolognesi (2019) yeast study, solid clumping
-                    protects cells, so raw clumping scores run opposite to toxicity (
-                    <span className="mono">ρ = −0.724</span>; accuracy{' '}
+                    protects cells, so raw clumping scores run opposite to yeast toxicity (TDP-43{' '}
+                    <span className="mono">ρ = −0.724</span>; 3-dataset amyloid mean{' '}
                     <span className="mono" style={{ color: '#A63923' }}>
                       |ρ| = 0.538–0.571
                     </span>

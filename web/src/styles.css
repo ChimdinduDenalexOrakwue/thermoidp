@@ -1466,7 +1466,7 @@ textarea {
 
 .bench-bar-row {
   display: grid;
-  grid-template-columns: 152px minmax(0, 1fr) 54px;
+  grid-template-columns: 168px minmax(0, 1fr) 54px;
   align-items: center;
   gap: 12px;
 }
@@ -1510,7 +1510,7 @@ textarea {
 
 .bench-axis-row {
   display: grid;
-  grid-template-columns: 152px minmax(0, 1fr) 54px;
+  grid-template-columns: 168px minmax(0, 1fr) 54px;
   gap: 12px;
   margin-top: 14px;
   padding-top: 8px;

@@ -143,15 +143,15 @@ export function ResultsTable({
                             <strong>{formatSigned(r.score, 3)} kcal/mol</strong>
                           </span>
                           <span className="detail-item">
-                            Stickiness (ΔΦ_β):
+                            Sheet stickiness (ΔΦ<sub>β</sub>):
                             <strong>{formatSigned(r.d_phi_mix_beta, 3)}</strong>
                           </span>
                           <span className="detail-item">
-                            Helix (ΔΦ_α):
+                            Helix propensity (ΔΦ<sub>α</sub>):
                             <strong>{formatSigned(r.d_phi_amph_alpha, 3)}</strong>
                           </span>
                           <span className="detail-item">
-                            Charge barrier (−ΔG_elec):
+                            Charge barrier (−ΔG<sub>elec</sub>):
                             <strong>{formatSigned(r.d_neg_core_elec, 3)}</strong>
                           </span>
                           <span className="detail-item">
@@ -159,7 +159,7 @@ export function ResultsTable({
                             <strong>{formatChargeDelta(r.breakdown.delta_charge)}</strong>
                           </span>
                           <span className="detail-item">
-                            Octanol / KD82:
+                            Octanol / Kyte–Doolittle:
                             <strong>
                               {formatSigned(r.breakdown.octanol_transfer_kcal, 2)} /{' '}
                               {formatSigned(r.breakdown.hydropathy_kd_kcal, 2)}

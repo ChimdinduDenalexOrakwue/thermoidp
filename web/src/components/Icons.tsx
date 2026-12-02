@@ -412,8 +412,8 @@ export function HeroLithographDesktop() {
       </text>
 
       {/* 2-line bottom caption */}
-      <text x="368" y="213" fill="#47505E" fontSize="10.5" fontWeight="500" fontFamily="Instrument Sans, sans-serif">
-        Losing charge lets cores lock (<tspan fill="#A63923" fontWeight="600">+2.56</tspan>)
+      <text x="368" y="213" fill="#47505E" fontSize="10.1" fontWeight="500" fontFamily="Instrument Sans, sans-serif">
+        Losing charge locks cores (<tspan fill="#A63923" fontWeight="600">ΔF +2.56 kcal/mol</tspan>)
       </text>
       <text x="368" y="227" fill="#7A8494" fontSize="9.5" fontFamily="Instrument Sans, sans-serif">
         Vertical H-bonds stabilize growing fibril
@@ -471,8 +471,8 @@ export function HeroLithographMobile() {
 
       {/* Right: 4-Layer Cryo-EM Cross-Beta Sheets */}
       <rect x="204.5" y="0.5" width="145" height="133" rx="4" fill="#FCF3F0" stroke="#ECD3CB" />
-      <text x="215" y="19" fill="#A63923" fontSize="8.5" fontWeight="600" letterSpacing="0.06em" fontFamily="IBM Plex Mono, monospace">
-        02 · MUTATED (+2.56)
+      <text x="215" y="19" fill="#A63923" fontSize="8.2" fontWeight="600" letterSpacing="0.05em" fontFamily="IBM Plex Mono, monospace">
+        02 · MUTATED (ΔF +2.56)
       </text>
       {[246, 266, 304, 322].map((hx) => (
         <line key={hx} x1={hx} y1="43" x2={hx} y2="91" stroke="#8C301C" strokeOpacity="0.42" strokeWidth="0.9" strokeDasharray="1.5 1.8" />

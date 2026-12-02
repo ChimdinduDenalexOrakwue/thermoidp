@@ -11,7 +11,7 @@
 
 ## The Problem in Plain English
 
-Most proteins fold into crisp, rigid 3D machines—like origami keys built for one specific lock. Roughly a third of human proteins do the opposite: they stay loose and flexible in water, drifting like strands of wet yarn so they can signal, adapt, and weave temporary droplets inside cells. That flexibility comes with a dark side. In diseases like Alzheimer's (**Amyloid-β42**), ALS (**TDP-43**), and Parkinson's (**α-Synuclein**), a single genetic typo can strip away a protective electrical charge or add a water-repelling patch, causing thousands of loose strands to zip together like Velcro into insoluble **amyloid plaques**. **ThermoIDP** predicts whether any mutation will push a flexible protein toward clumping or keep it safely dissolved—directly from classical physical chemistry, with zero neural training and zero external dependencies.
+Most proteins fold into crisp, rigid 3D machines—like origami keys built for one specific lock. Roughly a third of human proteins—called **Intrinsically Disordered Proteins (IDPs)**—do the opposite: they stay loose and flexible in water, drifting like strands of wet yarn so they can signal, adapt, and weave temporary droplets inside cells. That flexibility comes with a dark side. In diseases like Alzheimer's (**Amyloid-β42**), ALS (**TDP-43**), and Parkinson's (**α-Synuclein**), a single genetic typo can strip away a protective electrical charge or add a water-repelling patch, causing thousands of loose strands to zip together like Velcro into insoluble **amyloid plaques**. **ThermoIDP** predicts whether any mutation will push a flexible protein toward clumping or keep it safely dissolved—directly from classical physical chemistry, with zero neural training and zero external dependencies.
 
 ![ThermoIDP Disordered-Protein Clumping Physics & Zero-Shot AI Fusion](docs/figures/thermoidp_hero.svg)
 
@@ -27,32 +27,32 @@ Flexible, disordered proteins break that rulebook. Because they have no single n
 
 ## How It Works (The Core Breakthrough)
 
-Instead of fitting neural weights to experimental mutation screens, **ThermoIDP** computes the physical free-energy shift ($\Delta F$, in $\mathrm{kcal/mol}$) from four pre-DMS physical-chemistry scales published between 1978 and 1999 (**Wimley–White 1996/1999** water-to-membrane and water-to-octanol transfer energies, **Kyte–Doolittle 1982** hydropathy, **Chou–Fasman 1978** sheet propensities, and **Pace–Scholtz 1998** helix/proline penalties):
+Instead of fitting neural weights to experimental mutation screens, **ThermoIDP** computes the physical free-energy shift ($\Delta F$, in $\mathrm{kcal/mol}$) from four pre-benchmark **Deep Mutational Scanning (DMS)**-independent physical-chemistry scales published between 1978 and 1999 (**Wimley–White 1996/1999** water-to-membrane and water-to-octanol transfer energies, **Kyte–Doolittle 1982** hydropathy, **Chou–Fasman 1978** sheet propensities, and **Pace–Scholtz 1998** helix/proline penalties):
 
-1. **Grand-Canonical Cross-β & Membrane-Helix Partition Function (`ZS_Additive`, 0 fitted parameters):** Sliding windows evaluate whether each stretch prefers staying dissolved in water, zipping into a cross-β fibril core ($\Phi_{\text{mix-}\beta}$), or anchoring onto an anionic lipid membrane ($\Phi_{\text{amph-}\alpha}$), offset by a Debye-screened electrostatic repulsion barrier ($G_{\text{core-elec}}$) that rewards protective charged "gatekeepers." Because every term is additive over localized windows, `ZS_Additive` is strictly **length-invariant** even when a disordered tail sits inside a massive full-length protein, and evaluates incrementally in $O(L) + O(mk + m^2)$ time—scoring all **2,465,767** ProteinGym v1.3 variants in **88.6 seconds on one CPU**.
-2. **Optional 3D Polymer Simulation (`CALVADOS-2` in `#![forbid(unsafe_code)]` Rust):** In [`rust/`](rust/), `thermoidp-rs` accelerates scoring by **78.8×–94.2×** (`1.44M–1.75M variants/s`) and adds a native **CALVADOS-2** coarse-grained Langevin MD + Zwanzig free-energy perturbation engine (`ZS_3Macro_CG`) capturing single-chain compaction.
-3. **Disorder-Gated AI Fusion (`AF2Mut_corr`, 0 DMS labels):** Rather than competing with protein AI on rigid enzymes, `fuse_af2_gated` blends chemistry *exclusively* where AlphaFold2 reports flexibility (`pLDDT < 75`) and switches smoothly to `0` on rigid folded cores (`pLDDT ≥ 75`), aligning assay sign automatically from unlabeled correlation $r_{\text{bt}}$.
+1. **Grand-Canonical Cross-β & Membrane-Helix Partition Function (Default Sequence Scorer, 0 fitted parameters):** Sliding windows evaluate whether each stretch prefers staying dissolved in water, zipping into a cross-β fibril core ($\Phi_{\text{mix-}\beta}$), or anchoring onto an anionic lipid membrane ($\Phi_{\text{amph-}\alpha}$), offset by a Debye-screened electrostatic repulsion barrier ($G_{\text{core-elec}}$) that rewards protective charged "gatekeepers." Because every term is additive over localized windows, the default scorer is strictly **length-invariant** even when a disordered tail sits inside a massive full-length protein, and evaluates incrementally in $O(L) + O(mk + m^2)$ time ($L$ = sequence length, $m$ = mutations, $k$ = window width)—scoring all **2,465,767** ProteinGym v1.3 variants in **88.6 seconds on one CPU**.
+2. **Optional 3D Coarse-Grained Polymer Simulation (`CALVADOS-2` in memory-safe Rust, no `unsafe`):** In [`rust/`](rust/), `thermoidp-rs` accelerates sequence scoring by **78.8×–94.2×** (`1.44M–1.75M variants/s`) and adds a native **CALVADOS-2** coarse-grained Langevin molecular dynamics + Zwanzig free-energy perturbation engine (the 3-macrostate coarse-grained scorer) capturing single-chain compaction.
+3. **AlphaFold2-Gated AI Fusion (`fuse_af2_gated`, zero mutation-assay labels):** Rather than competing with protein AI on rigid enzymes, `fuse_af2_gated` blends chemistry *exclusively* where AlphaFold2 reports flexibility (`pLDDT < 75`) and switches smoothly to `0` on rigid folded cores (`pLDDT ≥ 75`), aligning assay sign automatically from the unlabeled correlation $r_{\text{bt}}$ between AI model scores and ThermoIDP scores.
 
 ---
 
 ## Real-World Impact & Key Results
 
-Evaluated honestly across **all 217 ProteinGym v1.3 substitution datasets (2,465,767 mutations, 5,000 bootstraps)** with zero training labels:
+Evaluated across **all 217 ProteinGym v1.3 substitution datasets (2,465,767 mutations, 5,000 bootstraps)** with zero mutation-assay training labels:
 
-- **#1 of 97 Models on Disordered Amyloid Clumping:** Pure first-principles `ThermoIDP` ranks **#1** in sign-invariant mean `|ρ|` across Amyloid-β42, TDP-43, and α-Synuclein (`0.5382` standalone sequence-only `ZS_Additive`; **`0.5706`** with CALVADOS-2 `ZS_3Macro_CG`)—beating `#1 AI` `ProSST-2048` (`0.5247`), `VenusREM` (`0.5093`), `ESMC-600M` (`0.2470`), and `ESM2-650M` (`0.2293`). On familial Alzheimer's disease (fAD) mutations within Aβ42 (`n = 796`), zero-shot `ZS_3Macro_CG` achieves **AUROC `0.7193`** (ranking Arctic `E22G` in the top `4.9%`, Iowa `D23N` top `10.3%`, and Dutch `E22Q` top `10.4%`).
-- **Lifts 6 of 6 Frontier AI Models with Zero Labels:** Ungated `+0.2·ThermoIDP` delivers `>5σ` all-217 lifts on `ESMC-600M` (`+0.0107`, `5.5σ`, `161/217` wins), `ESM2-650M` (`+0.0101`, `5.2σ`, `154/217` wins), and `GEMME` (`+0.0052`, `139/217` wins). AlphaFold2-gated `AF2Mut_corr` monotonically improves `#1 VenusREM` (`0.5182 → 0.5189`; Amyloid-3 `+0.509 → +0.551`), `ProSST-2048` (`0.5069 → 0.5075`; Amyloid-3 `+0.525 → +0.563`), `VespaG` (`0.4579 → 0.4586`), and `GEMME` (`0.4547 → 0.4554`, `P>0 = 0.985`)—while leaving folded cores (`pLDDT ≥ 85`, `n = 161`) untouched (`−0.0003`).
+- **#1 of 97 Models on Disordered Amyloid Clumping:** Pure first-principles `ThermoIDP` ranks **#1** in sign-invariant mean `|ρ|` across Amyloid-β42, TDP-43, and α-Synuclein (`0.5382` standalone sequence-only scorer; **`0.5706`** with CALVADOS-2 3D coarse-grained simulation)—beating `#1 AI` `ProSST-2048` (`0.5247`), `VenusREM` (`0.5093`), `ESMC-600M` (`0.2470`), and `ESM2-650M` (`0.2293`). On familial Alzheimer's disease (fAD) mutations within Aβ42 (`n = 796`), the zero-shot 3D coarse-grained scorer achieves **AUROC `0.7193`** (ranking Arctic `E22G` in the top `4.9%`, Iowa `D23N` top `10.3%`, and Dutch `E22Q` top `10.4%`).
+- **Improves 6 of 6 Frontier AI Models with Zero Labels:** Ungated `+0.2·ThermoIDP` delivers `>5σ` all-217 improvements on `ESMC-600M` (`+0.0107`, `5.5σ`, `161/217` wins), `ESM2-650M` (`+0.0101`, `5.2σ`, `154/217` wins), and `GEMME` (`+0.0052`, `139/217` wins). AlphaFold2-gated fusion (`fuse_af2_gated`) monotonically improves `#1 VenusREM` (`0.5182 → 0.5189`; 3 amyloid assays `+0.509 → +0.551`), `ProSST-2048` (`0.5069 → 0.5075`; 3 amyloid assays `+0.525 → +0.563`), `VespaG` (`0.4579 → 0.4586`), and `GEMME` (`0.4547 → 0.4554`, bootstrap `P(Δρ > 0) = 0.985`)—while leaving folded cores (`pLDDT ≥ 85`, `n = 161`) untouched (`Δ|ρ| = −0.0003`).
 
-| Evaluation Regime (ProteinGym v1.3, 217 Datasets) | Metric | ThermoIDP (`ZS_Additive`, 0p) | ESM2-650M | ESMC-600M | GEMME | ProSST-2048 | VenusREM |
+| Evaluation Regime (ProteinGym v1.3, 217 Datasets) | Metric | ThermoIDP (Sequence, 0-param) | ESM2-650M | ESMC-600M | GEMME | ProSST-2048 | VenusREM |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Amyloid Nucleation (`A4`, `TADBP`, `SYUA`) | Mean `\|ρ\|` | **0.5382** *(0.5706 w/ CG)* | 0.2293 | 0.2470 | 0.2470 | 0.5247 | 0.5093 |
+| Amyloid Nucleation (`A4` Aβ42, `TADBP` TDP-43, `SYUA` α-Syn) | Mean `\|ρ\|` | **0.5382** *(0.5706 w/ 3D CG)* | 0.2293 | 0.2470 | 0.2470 | 0.5247 | 0.5093 |
 | Transmembrane Helices (`n = 6`) | Mean `ρ` | **+0.340** | +0.345 | +0.390 | +0.354 | +0.492 | +0.500 |
-| All 217 Datasets (Official 2-Level) | Signed `ρ` | +0.1254 | +0.4137 | +0.4052 | +0.4547 | +0.5069 | +0.5182 |
-| **+ Zero-Shot Fusion** (`+0.2 Th` / `AF2Mut_corr`) | All-217 `Δρ` | — | **+0.0101** (`5.2σ`) | **+0.0107** (`5.5σ`) | **+0.0052** | **+0.0006** *(Amy `0.525→0.563`)* | **+0.0007** *(Amy `0.509→0.551`)* |
+| All 217 Datasets (Official UniProt × Assay avg) | Signed `ρ` | +0.1254 | +0.4137 | +0.4052 | +0.4547 | +0.5069 | +0.5182 |
+| **+ Zero-Shot Fusion** (`+0.2·ThermoIDP` / `fuse_af2_gated`) | All-217 `Δρ` | — | **+0.0101** (`5.2σ`) | **+0.0107** (`5.5σ`) | **+0.0052** | **+0.0006** *(Amyloid-3 `0.525→0.563`)* | **+0.0007** *(Amyloid-3 `0.509→0.551`)* |
 
 > ### What It Does Not Do (Honest Limitations)
 > - **Not a standalone replacement on rigid enzymes or binding pockets:** Pure 1D physical chemistry cannot see conserved catalytic active sites (`+0.1254` all-217 average vs. `+0.5182` for `VenusREM`). On folded globular proteins, pair ThermoIDP with an AI model via `fuse_af2_gated` so folded cores (`pLDDT ≥ 75`) remain strictly 100% AI.
-> - **Assay polarity on TDP-43:** In Bolognesi et al. (2019), solid TDP-43 aggregation actually protects yeast cells from toxic soluble oligomers, so raw clumping propensity correlates negatively with measured yeast toxicity (`ρ = −0.715` to `−0.724`). `fuse_af2_gated` aligns polarity automatically using unlabeled correlation $r_{\text{bt}}$.
-> - **Macrostate routing sensitivity:** Domain-level `ZS_3Macro_CG` reaches `0.5706` on amyloid nucleation, but its sharp macrostate softmax can be sensitive to strongly basic IDPs or flanking folded domains. Use switching-free, length-invariant `ZS_Additive` (`0.5382`; strictly `0.522–0.536` across all 14 robustness perturbations) as the default.
+> - **Assay polarity on TDP-43:** In Bolognesi et al. (2019), solid TDP-43 aggregation actually protects yeast cells from toxic soluble oligomers, so raw clumping propensity correlates negatively with measured yeast toxicity (`TDP-43 ρ = −0.715` to `−0.724`; 3-dataset amyloid mean `|ρ| = 0.538–0.571`). `fuse_af2_gated` aligns polarity automatically using the unlabeled correlation $r_{\text{bt}}$ between AI and ThermoIDP scores.
+> - **Macrostate routing sensitivity:** The 3-macrostate coarse-grained 3D scorer reaches `0.5706` on amyloid nucleation, but its sharp macrostate softmax can be sensitive to strongly basic IDPs or flanking folded domains. Use the switching-free, length-invariant default sequence scorer (`0.5382`; strictly `0.522–0.536` across all 14 robustness perturbations) as the default.
 
 ---
 
@@ -80,7 +80,7 @@ abeta42 = PRESETS["A4_HUMAN"].sequence
 for r in score_mutations(abeta42, ["E22G", "D23N", "F19P", "I31D"]):
     print(f"{r.mutant:6s}  dF={r.score:+.3f} kcal/mol  (beta={r.d_phi_mix_beta:+.3f}, elec={r.d_neg_core_elec:+.3f})")
 
-# Zero-shot AlphaFold2-gated fusion with any AI model (0 DMS labels):
+# Zero-shot AlphaFold2-gated fusion with any AI model (zero mutation-assay labels):
 # fused = fuse_af2_gated(ai_scores, thermo_scores, af2_plddt)
 ```
 
@@ -106,9 +106,9 @@ cd rust && cargo run --release -- calvados2 --preset A4_HUMAN --temp 298 --ph 7.
 | **Preprint (Zenodo)** | [DOI: 10.5281/zenodo.24708775](https://doi.org/10.5281/zenodo.24708775) — *Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Orthogonal Fusion Across ProteinGym v1.3*. |
 
 ### Sister Projects
-- **[ThermoAb](https://github.com/ChimdinduDenalexOrakwue/thermoab)** ([thermoab.dev](https://thermoab.dev) · [DOI: 10.5281/zenodo.24727881](https://doi.org/10.5281/zenodo.24727881)) — Signed 3D axial electrostatics and physics-gated antibody developability.
-- **[ThermoRNA](https://github.com/ChimdinduDenalexOrakwue/thermorna)** ([thermorna.com](https://thermorna.com)) — Pure-Rust multi-temperature Turner-2004 RNA partition function and lossless mRNA shelf-life design.
-- **[OpenADMET-PhysNet](https://github.com/ChimdinduDenalexOrakwue/openadmet-physics)** — Zero-leakage (`0/0/0` InChIKey-14) physics-grounded small-molecule drug safety and metabolism.
+- **[ThermoAb](https://github.com/ChimdinduDenalexOrakwue/thermoab)** ([thermoab.dev](https://thermoab.dev) · [DOI: 10.5281/zenodo.24727881](https://doi.org/10.5281/zenodo.24727881)) — Signed 3D axial electrostatics and physics-guided antibody developability.
+- **[ThermoRNA](https://github.com/ChimdinduDenalexOrakwue/thermorna)** ([thermorna.com](https://thermorna.com)) — Pure-Rust multi-temperature Turner-2004 RNA partition function and synonymous mRNA shelf-life design.
+- **[OpenADMET-PhysNet](https://github.com/ChimdinduDenalexOrakwue/openadmet-physics)** — Physics-grounded small-molecule drug safety and metabolism on tautomer-deduplicated benchmarks.
 
 ### Citation & License
 

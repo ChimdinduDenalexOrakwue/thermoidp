@@ -24,7 +24,7 @@ export function BenchmarksSection() {
               <h3 className="regime-title">AI leads where a protein has a fixed fold</h3>
               <p className="regime-copy">
                 AI models already excel at rigid enzymes and binding pockets. ThermoIDP switches off automatically on
-                folded sites, keeping accuracy unchanged (−0.0003 across 161 datasets).
+                folded sites, keeping accuracy unchanged (Δ|ρ| = −0.0003 across 161 folded datasets).
               </p>
             </div>
           </div>
@@ -50,7 +50,7 @@ export function BenchmarksSection() {
                 <InfoTooltip
                   ariaLabel="Explain amyloid clumping accuracy"
                   align="left"
-                  content="Mean sign-invariant Spearman |ρ| across the 3 ProteinGym v1.3 amyloid nucleation datasets: Amyloid-β42 (A4_HUMAN, +0.475), TDP-43 (TADBP_HUMAN, −0.724), and α-Synuclein (SYUA_HUMAN, +0.513). Ranked out of 97 published models."
+                  content="Mean sign-invariant Spearman |ρ| across the 3 ProteinGym v1.3 amyloid nucleation datasets: Amyloid-β42 (A4_HUMAN, +0.475), TDP-43 (TADBP_HUMAN, −0.724), and α-Synuclein (SYUA_HUMAN, +0.513). Ranked out of 97 published models. The '+ 3D coarse-grained simulation' row adds offline CALVADOS-2 polymer simulation (paper model) to the instant sequence scorer shown above."
                 />
               </h3>
               <span className="plate-meta">out of 97 models</span>
@@ -80,7 +80,7 @@ export function BenchmarksSection() {
             </div>
 
             <div className="bench-axis-row">
-              <span>Ranking accuracy |ρ| (higher = better)</span>
+              <span>Accuracy |ρ| (higher = better)</span>
               <div className="bench-axis-ticks">
                 <span>0</span>
                 <span>0.30</span>
@@ -102,7 +102,7 @@ export function BenchmarksSection() {
                 <InfoTooltip
                   ariaLabel="Explain sequence-only AI model fusion"
                   align="left"
-                  content="Simple ungated blend: z(AI) + 0.2·z(ThermoIDP), using sequence alone with zero DMS label tuning and no 3D structures."
+                  content="Simple ungated blend of z-scored predictions: z(AI) + 0.2·z(ThermoIDP), using sequence alone with zero training on experimental mutation assays (Deep Mutational Scanning) and no 3D structures. Parenthesized values (e.g. 5.5σ) are paired 5,000-bootstrap z-scores."
                 />
               </span>
             </div>
@@ -115,7 +115,16 @@ export function BenchmarksSection() {
                     <th>All 217 datasets</th>
                     <th>Improvement</th>
                     <th className="num hide-mobile-col">Datasets won</th>
-                    <th className="num hide-mobile-col">Stability</th>
+                    <th className="num hide-mobile-col">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span>Stability assays</span>
+                        <InfoTooltip
+                          ariaLabel="Explain Stability assays column"
+                          align="right"
+                          content="Accuracy gain (Δρ) on the ProteinGym protein-thermostability assay subset, distinct from the 5,000-bootstrap significance scores in Improvement."
+                        />
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -142,7 +151,7 @@ export function BenchmarksSection() {
                 <InfoTooltip
                   ariaLabel="Explain structure-aware AI model fusion"
                   align="left"
-                  content="Per-mutant AlphaFold2-pLDDT gating (AF2Mut_corr): applies chemistry only on flexible sites (pLDDT < 75) and leaves folded cores (≥ 75) strictly unchanged, with zero DMS labels."
+                  content="Per-site AlphaFold2 confidence gating: applies chemistry only on flexible sites (pLDDT < 75) and leaves folded cores (≥ 75) strictly unchanged, with zero training on experimental mutation assays (Deep Mutational Scanning). Ranks in parentheses indicate ProteinGym v1.3 leaderboard position."
                 />
               </span>
             </div>
@@ -153,7 +162,7 @@ export function BenchmarksSection() {
                   <tr>
                     <th>Top model</th>
                     <th>All 217 datasets</th>
-                    <th>Amyloid-3</th>
+                    <th>3 amyloid assays</th>
                     <th className="num hide-mobile-col">Flexible</th>
                     <th className="num hide-mobile-col">Folded</th>
                   </tr>

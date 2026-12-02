@@ -423,7 +423,7 @@ export function AiFusionPanel({
               <InfoTooltip
                 ariaLabel="Explain ungated sequence-only blend"
                 align="left"
-                content="Adds +20% chemistry weight across all positions (z(AI) + 0.2·z(ThermoIDP)). Works without AlphaFold confidence scores."
+                content="Adds +20% chemistry weight across all positions using z-scored predictions: z(AI) + 0.2·z(ThermoIDP). Works without AlphaFold confidence scores."
               />
             </div>
           </div>
@@ -452,8 +452,8 @@ export function AiFusionPanel({
         <div>
           <div className="fusion-meta-row">
             <span>
-              <strong className="mono">{computed.scored.length}</strong> mutations combined · automatic direction
-              alignment <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
+              <strong className="mono">{computed.scored.length}</strong> mutations combined · sign alignment with AI
+              scores <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
               <strong className="mono">{computed.fusion.n_untouched_variants}</strong> folded sites kept 100% AI
             </span>
             <button type="button" className="secondary-btn" onClick={handleDownloadFused}>

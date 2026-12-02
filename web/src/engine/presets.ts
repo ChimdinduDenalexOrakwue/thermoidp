@@ -352,7 +352,7 @@ export interface AmyloidBarDatum {
 export const AMYLOID_BARS: AmyloidBarDatum[] = [
   {
     label: 'ThermoIDP + 3D sim',
-    sublabel: 'Chemistry only · #1',
+    sublabel: '+ 3D coarse-grained sim · #1',
     value: 0.5706,
     barColor: '#C84B31',
     valueColor: '#A63923',
@@ -360,7 +360,7 @@ export const AMYLOID_BARS: AmyloidBarDatum[] = [
   },
   {
     label: 'ThermoIDP default',
-    sublabel: 'Chemistry only',
+    sublabel: 'Sequence chemistry only',
     value: 0.5382,
     barColor: '#D6684F',
     valueColor: '#A63923',
