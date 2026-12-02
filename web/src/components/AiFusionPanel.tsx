@@ -102,14 +102,14 @@ function StructuralTransitionGatingSvg({
         y="62"
         textAnchor="middle"
         fill="#A63923"
-        fontSize="9.5"
+        fontSize="9.2"
         fontWeight="600"
         fontFamily="Instrument Sans, sans-serif"
       >
-        Flexible ensemble · 100% chemistry
+        Low conf. (&lt;50) · 100% chemistry
       </text>
 
-      {/* Card 2: 50-75 Partial smooth fade */}
+      {/* Card 2: 50-75 Moderate confidence smooth fade */}
       <rect x={xOf(50) + 1} y="4" width={xOf(75) - xOf(50) - 6} height="68" rx="3" fill="#EEF6F2" stroke="#CEE2D9" />
       {/* 2-turn shaded nascent α-helix */}
       <path d={`M${xOf(53.5)} 40 L${xOf(55.5)} 23`} stroke="#7BB59F" strokeWidth="3.2" strokeLinecap="round" />
@@ -137,14 +137,14 @@ function StructuralTransitionGatingSvg({
         y="62"
         textAnchor="middle"
         fill="#1E6B52"
-        fontSize="9.5"
+        fontSize="9.2"
         fontWeight="600"
         fontFamily="Instrument Sans, sans-serif"
       >
-        Partial · smooth fade
+        Moderate · smooth fade
       </text>
 
-      {/* Card 3: 75-100 Rigid fold */}
+      {/* Card 3: 75-100 High model confidence */}
       <rect x={xOf(75) + 1} y="4" width={xOf(100) - xOf(75) - 1} height="68" rx="3" fill="#F2F6FC" stroke="#D5DFF2" />
       {/* 3D shaded α-helix ribbon */}
       <path d={`M${xOf(79.5)} 41 L${xOf(81.5)} 23`} stroke="#82A3E0" strokeWidth="3.2" strokeLinecap="round" />
@@ -170,11 +170,11 @@ function StructuralTransitionGatingSvg({
         y="62"
         textAnchor="middle"
         fill="#2457C5"
-        fontSize="9.5"
+        fontSize="9.2"
         fontWeight="600"
         fontFamily="Instrument Sans, sans-serif"
       >
-        Rigid fold · AI only
+        High conf. · 0% physics
       </text>
 
       {/* Tier 2: Piecewise Linear Gating Plot */}
@@ -225,15 +225,15 @@ function StructuralTransitionGatingSvg({
         α-Syn (71.8)
       </text>
 
-      {/* Anchor 4: 161 folded cores diamond on 0% baseline */}
+      {/* Anchor 4: 161 high-pLDDT assays diamond on 0% baseline */}
       <polygon
         points={`${foldedX},${yOf(0) - 4.5} ${foldedX + 4.5},${yOf(0)} ${foldedX},${yOf(0) + 4.5} ${foldedX - 4.5},${yOf(0)}`}
         fill="#2457C5"
         stroke="#FFFFFF"
         strokeWidth="1.1"
       />
-      <text x={foldedX - 2} y="172" textAnchor="middle" fill="#2457C5" fontSize="9.2" fontWeight="600" fontFamily="Instrument Sans, sans-serif">
-        161 folded cores
+      <text x={foldedX - 2} y="172" textAnchor="middle" fill="#2457C5" fontSize="9.0" fontWeight="600" fontFamily="Instrument Sans, sans-serif">
+        161 high-pLDDT (≥85)
       </text>
 
       {/* Y-axis labels */}
@@ -248,17 +248,17 @@ function StructuralTransitionGatingSvg({
       </text>
 
       {/* X-axis ticks */}
-      <text x={xOf(0)} y="212" textAnchor="start" fill="#646E7D" fontSize="9.8" fontFamily="IBM Plex Mono, monospace">
+      <text x={xOf(0)} y="212" textAnchor="start" fill="#646E7D" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
         0
       </text>
-      <text x={xOf(50)} y="212" textAnchor="middle" fill="#646E7D" fontSize="9.8" fontFamily="IBM Plex Mono, monospace">
-        50 · Flexible
+      <text x={xOf(50)} y="212" textAnchor="middle" fill="#646E7D" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
+        50 · Low conf.
       </text>
-      <text x={xOf(75)} y="212" textAnchor="middle" fill="#14181F" fontSize="9.8" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+      <text x={xOf(75)} y="212" textAnchor="middle" fill="#14181F" fontSize="9.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
         75 · Cutoff
       </text>
-      <text x={xOf(100)} y="212" textAnchor="end" fill="#646E7D" fontSize="9.8" fontFamily="IBM Plex Mono, monospace">
-        100 · Rigid
+      <text x={xOf(100)} y="212" textAnchor="end" fill="#646E7D" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
+        100 · High conf.
       </text>
     </svg>
   );
@@ -287,22 +287,42 @@ export function AiFusionPanel({
       return {
         parsed,
         scored: [] as MutationScore[],
+        plmScores: [] as number[],
+        plddtScores: [] as Array<number | null>,
+        plddtSources: [] as Array<'input' | 'preset_mean' | 'default_fallback' | 'unused'>,
         fusion: null as FusionResult | null,
-        error: parsed.errors[0] ?? null,
+        errors: parsed.errors,
+        fallbackKind: null as 'preset_mean' | 'default_fallback' | null,
       };
     }
 
     const plmScores: number[] = [];
     const plddtScores: Array<number | null> = [];
+    const plddtSources: Array<'input' | 'preset_mean' | 'default_fallback' | 'unused'> = [];
     const rowErrors: string[] = [...parsed.errors];
     const scored: MutationScore[] = [];
+    let fallbackKind: 'preset_mean' | 'default_fallback' | null = null;
 
     for (const row of parsed.rows) {
       try {
         const [res] = scoreMutations(sequence, [row.mutant], { offset, validateWt: true });
         scored.push(res);
         plmScores.push(row.plmScore);
-        plddtScores.push(row.plddt ?? af2MeanPlddt ?? 85.0);
+        if (fusionMode === 'ungated') {
+          plddtScores.push(row.plddt);
+          plddtSources.push('unused');
+        } else if (row.plddt !== null) {
+          plddtScores.push(row.plddt);
+          plddtSources.push('input');
+        } else if (af2MeanPlddt !== null) {
+          plddtScores.push(af2MeanPlddt);
+          plddtSources.push('preset_mean');
+          fallbackKind = 'preset_mean';
+        } else {
+          plddtScores.push(85.0);
+          plddtSources.push('default_fallback');
+          fallbackKind = 'default_fallback';
+        }
       } catch (err) {
         rowErrors.push(err instanceof Error ? err.message : String(err));
       }
@@ -312,8 +332,12 @@ export function AiFusionPanel({
       return {
         parsed,
         scored: [],
+        plmScores: [],
+        plddtScores: [],
+        plddtSources: [],
         fusion: null,
-        error: rowErrors[0] ?? 'No valid mutations found for this sequence.',
+        errors: rowErrors.length > 0 ? rowErrors : ['No valid mutations found for this sequence.'],
+        fallbackKind: null as 'preset_mean' | 'default_fallback' | null,
       };
     }
 
@@ -328,8 +352,10 @@ export function AiFusionPanel({
       scored,
       plmScores,
       plddtScores,
+      plddtSources,
       fusion,
-      error: rowErrors[0] ?? null,
+      errors: rowErrors,
+      fallbackKind,
     };
   }, [csvText, sequence, offset, af2MeanPlddt, fusionMode]);
 
@@ -349,6 +375,7 @@ export function AiFusionPanel({
     const csv = exportScoresToCsv(computed.scored, {
       plmScores: computed.plmScores,
       plddtScores: computed.plddtScores,
+      plddtSources: computed.plddtSources,
       result: computed.fusion,
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -362,7 +389,7 @@ export function AiFusionPanel({
 
   return (
     <div className="fusion-panel">
-      <h2 className="fusion-state-title">Boost AI predictions where shape is flexible</h2>
+      <h2 className="fusion-state-title">Boost AI predictions where model confidence is low</h2>
 
       <div className="fusion-grid">
         <div className="plate">
@@ -402,12 +429,12 @@ export function AiFusionPanel({
                   checked={fusionMode === 'af2_gated'}
                   onChange={() => onChangeFusionMode('af2_gated')}
                 />
-                <span>Only adjust flexible sites</span>
+                <span>Only adjust low-pLDDT sites</span>
               </label>
               <InfoTooltip
                 ariaLabel="Explain AlphaFold confidence gating"
                 align="left"
-                content="Applied only where AlphaFold confidence (pLDDT) < 75 via w = clip((75 − pLDDT)/25, 0, 1). Well-folded sites ≥ 75 stay strictly 100% AI."
+                content="Applied only where AlphaFold2 model confidence (pLDDT) < 75 via w = clip((75 − pLDDT)/25, 0, 1). High-confidence sites (pLDDT ≥ 75) get 0% physics weight while preserving within-assay z-score standardization of base AI scores."
               />
             </div>
             <div className="fusion-option-row">
@@ -428,7 +455,16 @@ export function AiFusionPanel({
             </div>
           </div>
 
-          {computed.error && <div className="inline-error">{computed.error}</div>}
+          {computed.errors.length > 0 && (
+            <div className="inline-error" role="alert">
+              {computed.errors.slice(0, 3).map((msg, idx) => (
+                <div key={idx}>{msg}</div>
+              ))}
+              {computed.errors.length > 3 && (
+                <div>…and {computed.errors.length - 3} more validation error(s).</div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="plate gating-plate">
@@ -438,7 +474,7 @@ export function AiFusionPanel({
               <InfoTooltip
                 ariaLabel="Explain automatic gating curve"
                 align="left"
-                content="When AlphaFold sees a flexible strand (< 50), ThermoIDP adds full clumping chemistry. Above 75, chemistry switches off completely so folded-core predictions stay 100% AI."
+                content="pLDDT is AlphaFold2 per-residue model confidence (0–100). Low confidence (< 50, often disordered) receives full chemistry weight, tapering to 0% at pLDDT ≥ 75 so high-confidence sites keep 0% physics perturbation (z-scored base AI scores only)."
               />
             </span>
           </div>
@@ -450,11 +486,30 @@ export function AiFusionPanel({
 
       {computed.fusion && computed.plmScores && computed.plddtScores && computed.scored.length > 0 && (
         <div>
+          {fusionMode === 'af2_gated' && computed.fallbackKind !== null && (
+            <div className="polarity-banner" style={{ marginBottom: 10 }}>
+              {computed.fallbackKind === 'preset_mean' && af2MeanPlddt !== null ? (
+                <>
+                  <strong>Fallback confidence active:</strong> no per-site pLDDT column was supplied, so gating uses the{' '}
+                  {shortLabel} preset mean (<span className="mono">{af2MeanPlddt.toFixed(1)}</span>, fallback), not
+                  per-mutant AlphaFold2 confidence.
+                </>
+              ) : (
+                <>
+                  <strong>Fallback confidence active:</strong> no pLDDT column was supplied, so gating uses the
+                  conservative default fallback (<span className="mono">85.0</span>, not AlphaFold2), setting chemistry
+                  weight to <span className="mono">0%</span> while keeping within-assay z-score standardization.
+                </>
+              )}
+            </div>
+          )}
+
           <div className="fusion-meta-row">
             <span>
               <strong className="mono">{computed.scored.length}</strong> mutations combined · sign alignment with AI
               scores <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
-              <strong className="mono">{computed.fusion.n_untouched_variants}</strong> folded sites kept 100% AI
+              <strong className="mono">{computed.fusion.n_untouched_variants}</strong> high-pLDDT sites (≥75) at 0%
+              physics weight (z-scored AI)
             </span>
             <button type="button" className="secondary-btn" onClick={handleDownloadFused}>
               Download combined CSV ↓
@@ -470,9 +525,15 @@ export function AiFusionPanel({
                   <th className="num">
                     Chemistry <span style={{ textTransform: 'none' }}>(ΔF)</span>
                   </th>
-                  <th className="num">AlphaFold confidence</th>
+                  <th className="num">
+                    {fusionMode === 'ungated'
+                      ? 'Confidence (unused)'
+                      : computed.fallbackKind === null
+                        ? 'Input pLDDT (confidence)'
+                        : 'Confidence (fallback)'}
+                  </th>
                   <th className="num">Chemistry weight</th>
-                  <th className="num">Combined score</th>
+                  <th className="num">Combined score (z)</th>
                 </tr>
               </thead>
               <tbody>
@@ -480,6 +541,17 @@ export function AiFusionPanel({
                   const gate = computed.fusion!.gate_weights[i];
                   const fusedVal = computed.fusion!.scores[i];
                   const plddtVal = computed.plddtScores![i];
+                  const plddtSource = computed.plddtSources![i];
+                  let confidenceCell = '—';
+                  if (fusionMode === 'af2_gated') {
+                    if (plddtSource === 'input' && plddtVal !== null) {
+                      confidenceCell = plddtVal.toFixed(1);
+                    } else if (plddtSource === 'preset_mean' && plddtVal !== null) {
+                      confidenceCell = `${plddtVal.toFixed(1)} (preset mean fallback)`;
+                    } else {
+                      confidenceCell = '85.0 (default fallback)';
+                    }
+                  }
                   return (
                     <tr key={`${r.mutant}-${i}`} className="result-row" style={{ cursor: 'default' }}>
                       <td>
@@ -489,8 +561,11 @@ export function AiFusionPanel({
                       <td className="num mono-cell" style={{ color: r.score >= 0 ? '#A63923' : '#2457C5' }}>
                         {formatSigned(r.score, 2)}
                       </td>
-                      <td className="num mono-cell">
-                        {fusionMode === 'ungated' ? '—' : plddtVal !== null ? plddtVal.toFixed(1) : '85.0'}
+                      <td
+                        className="num mono-cell"
+                        style={plddtSource !== 'input' && fusionMode === 'af2_gated' ? { color: '#7A5218' } : undefined}
+                      >
+                        {confidenceCell}
                       </td>
                       <td className="num mono-cell" style={{ color: gate > 0 ? '#16735B' : '#646E7D' }}>
                         {Math.round(gate * 100)}%

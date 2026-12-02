@@ -1324,7 +1324,7 @@ def score_mutations(
         wt_seq: Wild-type amino acid sequence (or FASTA string).
         mutations: Sequence of mutation strings (e.g. `["E22G", "A21G", "E22G:D23N"]`)
             or 0-based substitution lists `[[(21, "G")], ...]`.
-        mode: Scoring tier: `"zs_additive"` (default, switching-free, length-invariant),
+        mode: Scoring tier: `"zs_additive"` (default, switching-free, robust to domain cropping),
             `"zs_2macro"`, `"zs_3macro"`, or `"zs_3macro_cg"`.
         offset: 1-based starting coordinate of `wt_seq` (default: 1).
         validate_wt: Verify wild-type residue identity in mutation strings (default: True).

@@ -72,7 +72,7 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
       `# 1. Score mutations from basic chemistry`,
       `results = score_mutations(${seqExpr}, ${mutListPy}${offsetArg})`,
       ``,
-      `# 2. Combine with any AI model — skips well-folded sites automatically`,
+      `# 2. Combine with any AI model — 0% physics weight at pLDDT >= 75 (z-scored base)`,
       `fused = fuse_af2_gated(venusrem_scores, [r.score for r in results], af2_plddt)`,
     ].join('\n'),
     score: [
@@ -227,7 +227,7 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   ]{offsetArg})
                   {'\n\n'}
                   <span className="tok-com">
-                    # 2. Combine with any AI model — skips well-folded sites automatically
+                    # 2. Combine with any AI model — 0% physics weight at pLDDT &gt;= 75 (z-scored base)
                   </span>
                   {'\n'}
                   fused = fuse_af2_gated(venusrem_scores, [r.score <span className="tok-kw">for</span> r{' '}

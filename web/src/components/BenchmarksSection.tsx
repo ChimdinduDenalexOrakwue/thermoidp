@@ -13,7 +13,7 @@ export function BenchmarksSection() {
               Evaluated on all 217 ProteinGym v1.3 datasets (2,465,767 mutations) in 88.6 seconds on one CPU.
             </p>
           </div>
-          <span className="section-verdigris">6 of 6 top AI baselines improved</span>
+          <span className="section-verdigris">6/6 positive Δρ (3/6 CIs &gt; 0)</span>
         </div>
 
         {/* Two Illustrated Regime Cards (Rev 2) */}
@@ -21,10 +21,11 @@ export function BenchmarksSection() {
           <div className="regime-card-v2 folded">
             <FixedFoldRegimeSvg />
             <div className="regime-card-v2-body">
-              <h3 className="regime-title">AI leads where a protein has a fixed fold</h3>
+              <h3 className="regime-title">AI leads at high AlphaFold confidence</h3>
               <p className="regime-copy">
-                AI models already excel at rigid enzymes and binding pockets. ThermoIDP switches off automatically on
-                folded sites, keeping accuracy unchanged (Δ|ρ| = −0.0003 across 161 folded datasets).
+                AI models excel on conserved globular domains. Where AlphaFold2 model confidence is high (pLDDT ≥ 75),
+                ThermoIDP sets physics weight to 0%—preserving within-assay z-score standardization (Δ|ρ| = −0.0003
+                across 161 assays with mean pLDDT ≥ 85).
               </p>
             </div>
           </div>
@@ -32,10 +33,11 @@ export function BenchmarksSection() {
           <div className="regime-card-v2 flexible">
             <FlexibleStrandRegimeSvg />
             <div className="regime-card-v2-body">
-              <h3 className="regime-title">Chemistry steps in where shape is flexible</h3>
+              <h3 className="regime-title">Chemistry steps in at low model confidence</h3>
               <p className="regime-copy">
-                Flexible chains lack a fixed fold, so AI misses clumping physics. ThermoIDP ranks #1 of 97 models on
-                amyloid clumping alone and boosts every tested top AI baseline.
+                Flexible chains lack a conserved fold and carry low pLDDT. ThermoIDP ranks #1 of 97 models on the
+                3-assay disordered amyloid subset (mean |ρ|) and yields positive point estimates on 6/6 AI baselines
+                (grouped 95% CIs strictly &gt; 0 for 3/6; crossing zero for 3/6).
               </p>
             </div>
           </div>
@@ -46,14 +48,14 @@ export function BenchmarksSection() {
           <div className="plate">
             <div className="bench-card-header">
               <h3 className="bench-card-title">
-                Accuracy on amyloid clumping (3 datasets)
+                Amyloid clumping subset (3 assays)
                 <InfoTooltip
                   ariaLabel="Explain amyloid clumping accuracy"
                   align="left"
-                  content="Mean sign-invariant Spearman |ρ| across the 3 ProteinGym v1.3 amyloid nucleation datasets: Amyloid-β42 (A4_HUMAN, +0.475), TDP-43 (TADBP_HUMAN, −0.724), and α-Synuclein (SYUA_HUMAN, +0.513). Ranked out of 97 published models. The '+ 3D coarse-grained simulation' row adds offline CALVADOS-2 polymer simulation (paper model) to the instant sequence scorer shown above."
+                  content="Mean sign-invariant Spearman |ρ| strictly on the 3-assay ProteinGym v1.3 disordered amyloid subset: Amyloid-β42 (A4_HUMAN, +0.475), TDP-43 (TADBP_HUMAN, −0.724), and α-Synuclein (SYUA_HUMAN, +0.513). '#1 of 97' applies strictly to this 3-assay subset (all-217 standalone signed average is +0.1254). The '+ 3D sim' row adds offline CALVADOS-2 polymer simulation to the instant sequence scorer."
                 />
               </h3>
-              <span className="plate-meta">out of 97 models</span>
+              <span className="plate-meta">#1 of 97 (3-assay subset)</span>
             </div>
 
             <div className="bench-bar-list">
@@ -147,11 +149,11 @@ export function BenchmarksSection() {
 
             <div className="fusion-subhead fusion-subhead-spaced">
               <span className="fusion-subhead-title">
-                Structure-aware AI models
+                pLDDT-gated fusion (all 6 tested baselines)
                 <InfoTooltip
                   ariaLabel="Explain structure-aware AI model fusion"
                   align="left"
-                  content="Per-site AlphaFold2 confidence gating: applies chemistry only on flexible sites (pLDDT < 75) and leaves folded cores (≥ 75) strictly unchanged, with zero training on experimental mutation assays (Deep Mutational Scanning). Ranks in parentheses indicate ProteinGym v1.3 leaderboard position."
+                  content="Per-site AlphaFold2 model-confidence (pLDDT) gating: adds physics only where pLDDT < 75; sites with pLDDT ≥ 75 get 0% physics weight while preserving within-assay z-score standardization of base scores. All 6 baselines show positive all-217 point estimates; grouped 95% CIs are strictly > 0 for 3/6 (ESMC-600M, GEMME, ESM2-650M) and cross zero for 3/6 (VenusREM, ProSST-2048, VespaG). VenusREM is #2 overall on ProteinGym v1.3 (0.5182, tied at 3-decimal precision 0.518 with #1 AIDO Protein-RAG 16B)."
                 />
               </span>
             </div>
@@ -160,11 +162,11 @@ export function BenchmarksSection() {
               <table className="compact-table">
                 <thead>
                   <tr>
-                    <th>Top model</th>
+                    <th>Baseline</th>
                     <th>All 217 datasets</th>
                     <th>3 amyloid assays</th>
-                    <th className="num hide-mobile-col">Flexible</th>
-                    <th className="num hide-mobile-col">Folded</th>
+                    <th className="num hide-mobile-col">pLDDT &lt;70</th>
+                    <th className="num hide-mobile-col">pLDDT ≥85</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -186,6 +188,12 @@ export function BenchmarksSection() {
                 </tbody>
               </table>
             </div>
+            <p className="plate-meta" style={{ marginTop: 10, lineHeight: 1.45 }}>
+              All 6 pLDDT-gated gains are positive point estimates; grouped 95% CIs cross zero for 3/6 (VenusREM,
+              ProSST-2048, VespaG) and exclude zero for 3/6 (ESMC-600M, GEMME, ESM2-650M). Zero physics weight at
+              pLDDT ≥ 75 preserves within-assay z-score standardization. *VenusREM ranks #2 overall (0.5182, tied at
+              0.518 with #1 AIDO Protein-RAG 16B).
+            </p>
           </div>
         </div>
       </div>

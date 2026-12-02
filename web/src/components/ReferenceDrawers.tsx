@@ -48,10 +48,20 @@ export function ReferenceDrawersAndFooter() {
                     ). AI blending aligns direction automatically.
                   </div>
                   <div>
-                    <strong>Folded proteins:</strong> Chemistry scales alone average{' '}
+                    <strong>High-pLDDT globular domains &amp; CIs:</strong> Chemistry scales alone average{' '}
                     <span className="mono">+0.1254</span> across all 217 datasets (<span className="mono">+0.209</span>{' '}
-                    stability, <span className="mono">+0.340</span> membrane helices) and cannot see rigid active
-                    sites. Use standalone on flexible proteins, or gated AI fusion proteome-wide.
+                    stability, <span className="mono">+0.340</span> membrane helices) and cannot infer active sites.
+                    Under pLDDT-gated fusion, sites with <span className="mono">pLDDT ≥ 75</span> receive 0% physics
+                    weight while retaining within-assay z-score standardization; all 6 tested baselines show positive
+                    point estimates while grouped 95% CIs cross zero for 3/6. Full 217-assay archives are published in{' '}
+                    <a
+                      href="https://github.com/ChimdinduDenalexOrakwue/thermoidp/releases/tag/v0.1.0-eval-artifacts"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      release v0.1.0-eval-artifacts
+                    </a>
+                    .
                   </div>
                 </div>
                 <div style={{ marginTop: 14 }}>

@@ -53,6 +53,7 @@ thermoidp = "thermoidp.cli:main"
 Homepage = "https://github.com/ChimdinduDenalexOrakwue/thermoidp"
 Repository = "https://github.com/ChimdinduDenalexOrakwue/thermoidp"
 Documentation = "https://doi.org/10.5281/zenodo.24708775"
+"Evaluation Artifacts" = "https://github.com/ChimdinduDenalexOrakwue/thermoidp/releases/tag/v0.1.0-eval-artifacts"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thermoidp"]

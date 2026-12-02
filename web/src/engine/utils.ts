@@ -45,9 +45,12 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
   let plmColumnName = 'plm_score';
   let startRow = 0;
 
-  // Detect header row if 2nd column is not numeric
-  const secondIsNum = firstCols.length >= 2 && firstCols[1] !== '' && Number.isFinite(Number(firstCols[1]));
-  if (!secondIsNum) {
+  // Detect header row: treat row 0 as data if 2nd column is numeric OR 1st column is a mutation token
+  const mutantTokenRe = /^(?:WT|[A-Za-z]-?\d+[A-Za-z](?:[:+][A-Za-z]-?\d+[A-Za-z])*)$/;
+  const secondRaw = firstCols[1]?.trim() ?? '';
+  const secondIsNum = firstCols.length >= 2 && secondRaw !== '' && Number.isFinite(Number(secondRaw));
+  const firstLooksLikeMutant = firstCols.length >= 1 && mutantTokenRe.test(firstCols[0].trim());
+  if (!secondIsNum && !firstLooksLikeMutant) {
     startRow = 1;
     const lower = firstCols.map((c) => c.toLowerCase());
     const mCand = lower.findIndex((c) => c === 'mutant' || c === 'mutation' || c === 'variant');
@@ -92,22 +95,40 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
       continue;
     }
     const mutant = cols[mutIdx]?.trim() ?? '';
-    const plmVal = Number(cols[plmIdx]);
     if (!mutant) {
       errors.push(`Row ${r + 1}: missing mutation name.`);
       continue;
     }
+    const rawPlm = cols[plmIdx]?.trim() ?? '';
+    if (rawPlm === '') {
+      errors.push(`Row ${r + 1} (${mutant}): missing AI score (empty values are not allowed).`);
+      continue;
+    }
+    const plmVal = Number(rawPlm);
     if (!Number.isFinite(plmVal)) {
-      errors.push(`Row ${r + 1} (${mutant}): AI score "${cols[plmIdx]}" is not a number.`);
+      errors.push(`Row ${r + 1} (${mutant}): AI score "${rawPlm}" is not a valid finite number.`);
       continue;
     }
     let plddt: number | null = null;
-    if (plddtIdx >= 0 && cols[plddtIdx] !== undefined && cols[plddtIdx] !== '') {
-      const pVal = Number(cols[plddtIdx]);
-      if (Number.isFinite(pVal)) {
-        plddt = pVal;
-        sawAnyPlddt = true;
+    if (plddtIdx >= 0) {
+      const rawPlddt = cols[plddtIdx]?.trim() ?? '';
+      if (rawPlddt === '') {
+        errors.push(
+          `Row ${r + 1} (${mutant}): missing pLDDT confidence value (expected 0–100; omit the pLDDT column to use fallback).`,
+        );
+        continue;
       }
+      const pVal = Number(rawPlddt);
+      if (!Number.isFinite(pVal)) {
+        errors.push(`Row ${r + 1} (${mutant}): pLDDT "${rawPlddt}" is not a valid finite number in [0, 100].`);
+        continue;
+      }
+      if (pVal < 0 || pVal > 100) {
+        errors.push(`Row ${r + 1} (${mutant}): pLDDT ${pVal} is outside valid range [0, 100].`);
+        continue;
+      }
+      plddt = pVal;
+      sawAnyPlddt = true;
     }
     rows.push({ mutant, plmScore: plmVal, plddt });
   }
@@ -227,6 +248,7 @@ export function exportScoresToCsv(
   fusion?: {
     plmScores: number[];
     plddtScores: Array<number | null>;
+    plddtSources?: Array<'input' | 'preset_mean' | 'default_fallback' | 'unused'>;
     result: FusionResult;
   } | null,
 ): string {
@@ -247,7 +269,7 @@ export function exportScoresToCsv(
     'delta_aromatic',
   ];
   if (fusion) {
-    headers.push('plm_score', 'af2_plddt', 'disorder_gate', 'fused_score');
+    headers.push('plm_score', 'plddt_used', 'plddt_source', 'disorder_gate', 'fused_score');
   }
 
   const lines = [headers.join(',')];
@@ -269,11 +291,15 @@ export function exportScoresToCsv(
       r.breakdown.delta_aromatic,
     ];
     if (fusion) {
+      const src = fusion.plddtSources?.[i] ?? (fusion.plddtScores[i] !== null ? 'input' : 'default_fallback');
       row.push(
         fusion.plmScores[i]?.toFixed(6) ?? '',
-        fusion.plddtScores[i] !== null && fusion.plddtScores[i] !== undefined
-          ? fusion.plddtScores[i]!.toFixed(2)
-          : '',
+        src === 'unused'
+          ? ''
+          : fusion.plddtScores[i] !== null && fusion.plddtScores[i] !== undefined
+            ? fusion.plddtScores[i]!.toFixed(2)
+            : '',
+        src,
         fusion.result.gate_weights[i]?.toFixed(4) ?? '',
         fusion.result.scores[i]?.toFixed(6) ?? '',
       );
@@ -303,7 +329,7 @@ export function generatePythonSnippet(opts: {
       ``,
       `seq = ${seqExpr}`,
       `thermo = [r.score for r in score_mutations(seq, mutants${modeArg}${offsetArg})]`,
-      `fused = fuse_af2_gated(plm_scores, thermo, plddt_scores)  # pLDDT >= 75 untouched`,
+      `fused = fuse_af2_gated(plm_scores, thermo, plddt_scores)  # pLDDT >= 75: 0 physics weight (z-scored base)`,
     ].join('\n');
   }
 

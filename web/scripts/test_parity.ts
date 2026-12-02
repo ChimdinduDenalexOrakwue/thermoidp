@@ -17,9 +17,11 @@ import {
   fuseAf2Gated,
   fusePlmScores,
   scoreMutations,
+  zscore,
   type ScoringMode,
 } from '../src/engine/thermoidp.ts';
 import { PRESETS } from '../src/engine/presets.ts';
+import { parseFusionTable } from '../src/engine/utils.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const monoSrc = path.resolve(__dirname, '../../src');
@@ -196,6 +198,70 @@ for (let i = 0; i < fusionInput.plm.length; i++) {
   check(`fusion.af2.score[${i}]`, tsAf2.scores[i], pyOut.fusion.af2.scores[i]);
 }
 
+// High-pLDDT zero-physics z-score standardization invariant check
+{
+  const rawPlm = [10.0, 20.0, 30.0, 40.0];
+  const rawThermo = [0.5, -0.2, 1.4, -1.1];
+  const highPlddt = [75.0, 85.0, 92.0, 99.0];
+  const gatedHigh = fuseAf2Gated(rawPlm, rawThermo, highPlddt);
+  const expectedZ = zscore(rawPlm);
+  for (let i = 0; i < rawPlm.length; i++) {
+    if (gatedHigh.gate_weights[i] !== 0.0) {
+      throw new Error(`Expected 0 gate weight at pLDDT=${highPlddt[i]}, got ${gatedHigh.gate_weights[i]}`);
+    }
+    check(`fusion.highPlddt.zscore[${i}]`, gatedHigh.scores[i], expectedZ[i]);
+  }
+}
+
+// Input validation unit tests for parseFusionTable
+function assert(cond: boolean, msg: string): void {
+  if (!cond) throw new Error(`VALIDATION TEST FAILURE: ${msg}`);
+}
+
+{
+  // 1. Reject missing/empty pLM score (never coerce "" to 0)
+  const missingScoreCsv = [
+    'mutation, ai_score, alphafold_confidence',
+    'E22G, , 41.2',
+    'D23N, 0.58, 42.8',
+  ].join('\n');
+  const res1 = parseFusionTable(missingScoreCsv);
+  assert(res1.rows.length === 1 && res1.rows[0].mutant === 'D23N', `Expected only D23N valid, got ${JSON.stringify(res1.rows)}`);
+  assert(res1.errors.length === 1 && res1.errors[0].includes('E22G') && res1.errors[0].includes('missing AI score'), `Expected missing AI score error, got ${JSON.stringify(res1.errors)}`);
+
+  // 2. Reject headerless row 1 with missing pLM score (must NOT treat E22G as header)
+  const headerlessMissing = ['E22G, , 41.2', 'D23N, 0.58, 42.8'].join('\n');
+  const res2 = parseFusionTable(headerlessMissing);
+  assert(res2.rows.length === 1 && res2.rows[0].mutant === 'D23N', `Headerless missing failed: ${JSON.stringify(res2)}`);
+  assert(res2.errors.length === 1 && res2.errors[0].includes('E22G'), `Headerless error missing: ${JSON.stringify(res2.errors)}`);
+
+  // 3. Reject pLDDT outside [0, 100]: 150, -5, NaN, empty in declared pLDDT column
+  const badPlddtCsv = [
+    'mutation, ai_score, plddt',
+    'E22G, 0.41, 150',
+    'D23N, 0.58, -5',
+    'K16A, 0.08, NaN',
+    'F19P, -0.72, ',
+    'I31D, -1.85, 0',
+    'I32P, -1.90, 100',
+  ].join('\n');
+  const res3 = parseFusionTable(badPlddtCsv);
+  assert(res3.rows.length === 2, `Expected 2 boundary-valid rows (0 and 100), got ${JSON.stringify(res3.rows)}`);
+  assert(res3.rows[0].plddt === 0 && res3.rows[1].plddt === 100, `Boundary pLDDT mismatch: ${JSON.stringify(res3.rows)}`);
+  assert(res3.errors.length === 4, `Expected 4 pLDDT errors (150, -5, NaN, empty), got ${JSON.stringify(res3.errors)}`);
+  assert(res3.errors[0].includes('150') && res3.errors[0].includes('[0, 100]'), `Expected pLDDT 150 error, got ${res3.errors[0]}`);
+  assert(res3.errors[1].includes('-5') && res3.errors[1].includes('[0, 100]'), `Expected negative pLDDT error, got ${res3.errors[1]}`);
+  assert(res3.errors[2].includes('NaN'), `Expected NaN pLDDT error, got ${res3.errors[2]}`);
+  assert(res3.errors[3].includes('missing pLDDT'), `Expected empty pLDDT error, got ${res3.errors[3]}`);
+
+  // 4. Valid 2-column CSV without pLDDT column -> plddt: null, hasPlddt: false, 0 errors
+  const twoColCsv = ['mutation, ai_score', 'E22G, 0.41', 'D23N, 0.58'].join('\n');
+  const res4 = parseFusionTable(twoColCsv);
+  assert(res4.errors.length === 0 && !res4.hasPlddt && res4.rows.length === 2 && res4.rows[0].plddt === null, `2-col CSV failed: ${JSON.stringify(res4)}`);
+
+  console.log('  [PASS] parseFusionTable validation (missing pLM, headerless empty, pLDDT 150/-5/NaN/empty, [0,100] bounds, 2-col fallback)');
+}
+
 console.log(
-  `\nCROSS-LANGUAGE PARITY PASSED: ${totalMutationsChecked} mutations x 3 modes + 60-variant ungated/AF2-gated fusion | max_err = ${maxErr.toExponential(2)} (< 1e-12)`,
+  `\nCROSS-LANGUAGE PARITY + VALIDATION PASSED: ${totalMutationsChecked} mutations x 3 modes + 60-variant ungated/AF2-gated fusion | max_err = ${maxErr.toExponential(2)} (< 1e-12)`,
 );

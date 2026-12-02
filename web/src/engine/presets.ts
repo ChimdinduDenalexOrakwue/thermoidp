@@ -352,7 +352,7 @@ export interface AmyloidBarDatum {
 export const AMYLOID_BARS: AmyloidBarDatum[] = [
   {
     label: 'ThermoIDP + 3D sim',
-    sublabel: '+ 3D coarse-grained sim · #1',
+    sublabel: '3-assay subset · #1 of 97',
     value: 0.5706,
     barColor: '#C84B31',
     valueColor: '#A63923',
@@ -375,7 +375,7 @@ export const AMYLOID_BARS: AmyloidBarDatum[] = [
   },
   {
     label: 'VenusREM',
-    sublabel: 'AI + retrieval',
+    sublabel: 'AI + retrieval (#2 overall)',
     value: 0.5093,
     barColor: '#4A74CE',
     valueColor: '#2457C5',
@@ -428,7 +428,7 @@ export const UNGATED_FUSION_ROWS = [
 
 export const GATED_FUSION_ROWS = [
   {
-    model: 'VenusREM (#1)',
+    model: 'VenusREM (#2*)',
     allBefore: '0.5182',
     allAfter: '0.5189',
     amyBefore: '0.509',
@@ -463,6 +463,24 @@ export const GATED_FUSION_ROWS = [
     flexible: '+0.0059',
     folded: '+0.0001',
   },
+  {
+    model: 'ESM2-650M',
+    allBefore: '0.4137',
+    allAfter: '0.4144',
+    amyBefore: '0.150',
+    amyAfter: '0.140',
+    flexible: '+0.0031',
+    folded: '0.0000',
+  },
+  {
+    model: 'ESMC-600M',
+    allBefore: '0.4052',
+    allAfter: '0.4060',
+    amyBefore: '0.247',
+    amyAfter: '0.260',
+    flexible: '+0.0082',
+    folded: '0.0000',
+  },
 ];
 
 export const GLOSSARY_ITEMS = [
@@ -484,7 +502,7 @@ export const GLOSSARY_ITEMS = [
   {
     term: 'AlphaFold confidence (pLDDT, 0–100)',
     definition:
-      "How sure AlphaFold2 is about a residue's fixed 3D position. Scores below 75 usually mark flexible or disordered segments; 85+ marks rigid folded cores.",
+      "AlphaFold2's per-residue structural confidence estimate (0–100), not a direct physical measurement of folding. Low confidence (< 75) often flags intrinsic disorder or flexible loops; high confidence (≥ 85) typically aligns with well-ordered globular domains.",
   },
   {
     term: 'Zero training labels',
@@ -495,7 +513,7 @@ export const GLOSSARY_ITEMS = [
 
 export const BIBTEX_CITATION = `@misc{orakwue2026thermoidp,
   author       = {Orakwue, Chimdindu Denalex},
-  title        = {Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Orthogonal Fusion Across ProteinGym v1.3},
+  title        = {Zero-Shot Biophysical Free-Energy Scoring and Disorder-Gated Complementary Physics--pLM Fusion Across ProteinGym v1.3},
   year         = {2026},
   publisher    = {Zenodo},
   doi          = {10.5281/zenodo.24708775},

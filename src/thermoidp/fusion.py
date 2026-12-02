@@ -1,19 +1,20 @@
-"""Strictly zero-shot orthogonal physics + pLM fusion utilities.
+"""Strictly zero-shot complementary physics + pLM fusion utilities.
 
 Implements the exact label-free fusion rules benchmarked across all 217
 ProteinGym v1.3 substitution assays (~2.47M variants) with zero required
 third-party dependencies (pure Python stdlib exact Spearman & z-score).
 
 Rules:
-    1. `fuse_plm_scores`: Ungated sequence-only orthogonal fusion
+    1. `fuse_plm_scores`: Ungated sequence-only complementary fusion
        `z(plm) + weight * z(thermo)` (default `weight=0.20`), yielding
        +0.0107 (+5.5 sigma) on ESMC-600M and +0.0101 (+5.2 sigma) on ESM2-650M.
-    2. `fuse_af2_gated`: Per-mutant AlphaFold2 pLDDT disorder-gated fusion
+    2. `fuse_af2_gated`: Per-mutant AlphaFold2 pLDDT confidence-gated fusion
        (`AF2Mut_corr`):
        `z(plm) + alpha * r_bt * clip((75 - pLDDT) / 25, 0, 1) * z(thermo)`
        where `r_bt = Spearman(plm, thermo)` aligns polarity using ONLY unlabeled
-       model outputs (zero DMS labels), leaving folded cores (`pLDDT >= 75`,
-       including all `pLDDT >= 85`) identically untouched.
+       model outputs (zero DMS labels), and high-confidence sites (`pLDDT >= 75`)
+       receive zero physics weight while preserving within-assay z-score
+       standardization of the base scores.
 """
 
 from __future__ import annotations
@@ -228,20 +229,21 @@ def fuse_af2_gated(
     missing_plddt_default: float = 85.0,
     return_details: bool = False,
 ) -> Union[List[float], FusionResult]:
-    """Zero-shot AlphaFold2-pLDDT disorder-gated fusion (`AF2Mut_corr`).
+    """Zero-shot AlphaFold2-pLDDT confidence-gated fusion (`AF2Mut_corr`).
 
-    Applies ThermoIDP perturbations selectively at low-pLDDT / disordered sites
-    while leaving well-folded globular core positions (`pLDDT >= plddt_cutoff`,
-    including all `pLDDT >= 85`) identically untouched (`w_dis == 0.0`):
+    Applies ThermoIDP perturbations selectively at low-pLDDT positions while
+    setting zero physics weight (`w_dis == 0.0`) at high-confidence sites
+    (`pLDDT >= plddt_cutoff`), preserving within-assay z-score standardization
+    of the base model scores (`s_fused(v) = z(plm)(v)`):
 
         `w_dis(v) = clip((plddt_cutoff - pLDDT(v)) / plddt_scale, 0.0, 1.0)`
         `s_fused(v) = z(plm)(v) + alpha * sign_factor * w_dis(v) * z(thermo)(v)`
 
     With default parameters (`alpha=0.70`, `plddt_cutoff=75.0`, `plddt_scale=25.0`,
     `sign_mode="unsupervised_corr"`, `gate_mode="per_mutant"`), this reproduces
-    the exact `AF2Mut_corr` fusion that monotonically lifts 6/6 diverse top
-    ProteinGym v1.3 baselines (VenusREM, ProSST-2048, VespaG, GEMME, ESMC-600M,
-    ESM2-650M) while using zero DMS labels.
+    the exact `AF2Mut_corr` fusion yielding positive all-217 point estimates
+    across 6/6 diverse ProteinGym v1.3 baselines (grouped 95% CIs strictly > 0
+    for 3/6 and crossing zero for 3/6) with zero DMS labels.
 
     Args:
         plm_scores: Base model variant scores.
