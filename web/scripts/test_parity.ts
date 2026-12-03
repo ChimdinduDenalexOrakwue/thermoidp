@@ -697,8 +697,318 @@ function assert(cond: boolean, msg: string): void {
     );
   }
 
+  // 12. Strict pLDDT / confidence matching — NEVER match PAE / pTM / ipTM / RMSD / TM-score / bare alphafold/af/af2
+  {
+    // 12a. alphafold_pae=15 before plddt=95 MUST pick plddt=95 -> 0% chemistry weight (NOT 15 / 100%!)
+    const paeBeforePlddt = ['mutant,ESMC,alphafold_pae,plddt', 'WT,-1.5,15,95'].join('\n');
+    const rPaePlddt = parseFusionTable(paeBeforePlddt);
+    assert(
+      rPaePlddt.errors.length === 0 &&
+        rPaePlddt.hasPlddt &&
+        rPaePlddt.rows.length === 1 &&
+        rPaePlddt.rows[0].mutant === 'WT' &&
+        rPaePlddt.rows[0].plmScore === -1.5 &&
+        rPaePlddt.rows[0].plddt === 95 &&
+        rPaePlddt.selectedScoreColumn === 'ESMC',
+      `Expected alphafold_pae=15 before plddt=95 to assign plddt=95, got ${JSON.stringify(rPaePlddt)}`,
+    );
+    const fusedPaePlddt = fuseAf2Gated(
+      [rPaePlddt.rows[0].plmScore, -0.5],
+      [1.2, -0.8],
+      [rPaePlddt.rows[0].plddt, 95],
+    );
+    assert(
+      fusedPaePlddt.gate_weights[0] === 0 && fusedPaePlddt.n_untouched_variants === 2,
+      `Expected 0% chemistry weight at plddt=95 (not 100% from pae=15), got ${JSON.stringify(fusedPaePlddt)}`,
+    );
+
+    // 12b. alphafold_pae WITHOUT a plddt column MUST NOT assign plddt=15 (hasPlddt=false, plddt=null)
+    const paeNoPlddt = ['mutant,alphafold_pae,ESMC', 'WT,15,-1.5'].join('\n');
+    const rPaeOnly = parseFusionTable(paeNoPlddt);
+    assert(
+      rPaeOnly.errors.length === 0 &&
+        !rPaeOnly.hasPlddt &&
+        rPaeOnly.rows.length === 1 &&
+        rPaeOnly.rows[0].plmScore === -1.5 &&
+        rPaeOnly.rows[0].plddt === null &&
+        rPaeOnly.selectedScoreColumn === 'ESMC',
+      `Expected alphafold_pae without plddt to leave plddt unset (null), got ${JSON.stringify(rPaeOnly)}`,
+    );
+
+    // 12c. alphafold_ptm / alphafold_iptm / af2_rmsd / af2_tm_score / bare alphafold / af / af2 NEVER match pLDDT
+    const ptmBeforePlddt = ['mutant,alphafold_ptm,plddt,ESMC', 'WT,0.8,92,-1.5'].join('\n');
+    const rPtmPlddt = parseFusionTable(ptmBeforePlddt);
+    assert(
+      rPtmPlddt.errors.length === 0 &&
+        rPtmPlddt.hasPlddt &&
+        rPtmPlddt.rows.length === 1 &&
+        rPtmPlddt.rows[0].plddt === 92 &&
+        rPtmPlddt.rows[0].plmScore === -1.5,
+      `Expected alphafold_ptm before plddt=92 to select plddt=92, got ${JSON.stringify(rPtmPlddt)}`,
+    );
+
+    for (const nonPlddtCol of [
+      'alphafold',
+      'af',
+      'af2',
+      'af3',
+      'alphafold_pae',
+      'alphafold_ptm',
+      'alphafold_iptm',
+      'af2_pae',
+      'af2_ptm',
+      'af2_iptm',
+      'af2_rmsd',
+      'af2_tm_score',
+      'alphafold_tm',
+      'alphafold_distance',
+      'alphafold_dist',
+      'alphafold_error',
+      'alphafold_err',
+      'alphafold_uncertainty',
+      'alphafold_unc',
+      'alphafold_std',
+      'alphafold_se',
+      'alphafold_var',
+      'alphafold_entropy',
+      'alphafold_perplexity',
+      'alphafold_rank',
+      'alphafold_coverage',
+      'alphafold_depth',
+      'plddt_std',
+      'plddt_err',
+      'plddt_pae',
+      'plddt_uncertainty',
+      'plddt_rank',
+      'plddt_coverage',
+      'confidence_std',
+      'confidence_error',
+      'confidence_interval',
+      'esm2_plddt',
+      'esm2_confidence',
+    ]) {
+      const rNoPlddt = parseFusionTable(`mutant,${nonPlddtCol},ESMC\nWT,15,-1.5\n`);
+      assert(
+        rNoPlddt.errors.length === 0 &&
+          !rNoPlddt.hasPlddt &&
+          rNoPlddt.rows.length === 1 &&
+          rNoPlddt.rows[0].plddt === null &&
+          rNoPlddt.rows[0].plmScore === -1.5,
+        `Column "${nonPlddtCol}" MUST NOT be matched as pLDDT or AI score, got ${JSON.stringify(rNoPlddt)}`,
+      );
+      const rBeforePlddt = parseFusionTable(`mutant,${nonPlddtCol},plddt,ESMC\nWT,15,94,-1.5\n`);
+      assert(
+        rBeforePlddt.errors.length === 0 &&
+          rBeforePlddt.hasPlddt &&
+          rBeforePlddt.rows.length === 1 &&
+          rBeforePlddt.rows[0].plddt === 94 &&
+          rBeforePlddt.rows[0].plmScore === -1.5,
+        `Column "${nonPlddtCol}" MUST NOT override explicit plddt=94, got ${JSON.stringify(rBeforePlddt)}`,
+      );
+    }
+
+    // 12d. Explicit pLDDT headers ALWAYS take priority over generic confidence headers
+    const confBeforePlddt = ['mutant,alphafold_confidence,plddt,ESMC', 'WT,35,96,-1.5'].join('\n');
+    const rPriority = parseFusionTable(confBeforePlddt);
+    assert(
+      rPriority.errors.length === 0 &&
+        rPriority.hasPlddt &&
+        rPriority.rows.length === 1 &&
+        rPriority.rows[0].plddt === 96 &&
+        rPriority.rows[0].plmScore === -1.5,
+      `Expected explicit plddt=96 to beat alphafold_confidence=35, got ${JSON.stringify(rPriority)}`,
+    );
+
+    // 12e. Valid explicit pLDDT & explicit confidence headers are accepted
+    for (const validPlddtCol of [
+      'plddt',
+      'pLDDT',
+      'af_plddt',
+      'af2_plddt',
+      'alphafold_plddt',
+      'alphafold2_plddt',
+      'AlphaFold2_pLDDT',
+      'mean_plddt',
+      'avg_plddt',
+      'site_plddt',
+      'residue_plddt',
+      'local_plddt',
+      'plddt_score',
+      'bfactor_plddt',
+      'b_factor_plddt',
+      'confidence',
+      'af_confidence',
+      'af2_confidence',
+      'alphafold_confidence',
+      'model_confidence',
+      'local_confidence',
+      'residue_confidence',
+    ]) {
+      const rValidPlddt = parseFusionTable(`mutant,ESMC,${validPlddtCol}\nWT,-1.5,88\n`);
+      assert(
+        rValidPlddt.errors.length === 0 &&
+          rValidPlddt.hasPlddt &&
+          rValidPlddt.rows.length === 1 &&
+          rValidPlddt.rows[0].plddt === 88 &&
+          rValidPlddt.rows[0].plmScore === -1.5,
+        `Expected valid pLDDT/confidence header "${validPlddtCol}" to parse plddt=88, got ${JSON.stringify(rValidPlddt)}`,
+      );
+    }
+  }
+
+  // 13. Strict positive AI score grammar + expanded diagnostic/uncertainty exclusion list
+  {
+    // 13a. ESMC_uncertainty alone MUST be rejected; alongside ESMC_600M MUST pick ESMC_600M (-1.5)
+    const rUncOnly = parseFusionTable(['mutant,ESMC_uncertainty,plddt', 'WT,0.3,60'].join('\n'));
+    assert(
+      rUncOnly.rows.length === 0 &&
+        !rUncOnly.hasPlddt &&
+        rUncOnly.candidateScoreColumns.length === 0 &&
+        rUncOnly.errors.length === 1,
+      `Expected ESMC_uncertainty alone to be rejected, got ${JSON.stringify(rUncOnly)}`,
+    );
+
+    const rUncPlusScore = parseFusionTable(
+      ['mutant,ESMC_uncertainty,ESMC_600M,plddt', 'WT,0.3,-1.5,60'].join('\n'),
+    );
+    assert(
+      rUncPlusScore.errors.length === 0 &&
+        rUncPlusScore.hasPlddt &&
+        rUncPlusScore.rows.length === 1 &&
+        rUncPlusScore.rows[0].plmScore === -1.5 &&
+        rUncPlusScore.rows[0].plddt === 60 &&
+        rUncPlusScore.selectedScoreColumn === 'ESMC_600M' &&
+        rUncPlusScore.candidateScoreColumns.length === 1 &&
+        rUncPlusScore.candidateScoreColumns[0] === 'ESMC_600M',
+      `Expected ESMC_uncertainty + ESMC_600M to pick ESMC_600M (-1.5), got ${JSON.stringify(rUncPlusScore)}`,
+    );
+
+    // 13b. Diagnostic, uncertainty, calibration, runtime, structural, and arbitrary/unknown suffixes MUST ALL be rejected
+    const strictRejectAiCols = [
+      'ESMC_uncertainty',
+      'ESMCUncertainty',
+      'ESMC_uncert',
+      'ESMC_unc',
+      'ESM2_entropy',
+      'ESM2_perplexity',
+      'ESM2_ppl',
+      'ESM2_neff',
+      'ESM2_eff',
+      'ESMC_foobar',
+      'ESMC_600M_foobar',
+      'ESM2_runtime',
+      'ESM2_time',
+      'ESM2_memory',
+      'ESM2_mem',
+      'ESM2_tokens',
+      'ESM2_sigma',
+      'ESM2_ci',
+      'ESM2_ci_low',
+      'ESM2_ci_high',
+      'ESM2_lower',
+      'ESM2_upper',
+      'ESM2_margin',
+      'ESM2_width',
+      'ESM2_noise',
+      'ESM2_calibration',
+      'ESM2_calib',
+      'ESM2_temperature',
+      'ESM2_temp',
+      'ESM2_loss',
+      'ESM2_iptm',
+      'ESM2_rmsd',
+      'ESM2_sasa',
+      'ESM2_rsa',
+      'ESM2_asa',
+      'ESM2_bfactor',
+      'ESM2_b_factor',
+      'ESM2_weight',
+      'ESM2_weights',
+      'ESM2_flag',
+      'ESM2_status',
+      'ESM2_pass',
+      'ESM2_valid',
+      'ESM2_missing',
+      'ESM2_quality',
+      'ESM2_qc',
+      'ESM2_pct',
+      'ESM2_percentile',
+      'ESM2_quantile',
+      'ai_score_uncertainty',
+      'ai_score_foobar',
+      'plm_score_entropy',
+      'MSA_Transformer_uncertainty',
+      'GEMME_foobar',
+      'ProSST_2048_uncertainty',
+      'VenusREM_perplexity',
+      'VespaG_calib',
+      'ProGen2_loss',
+    ];
+    for (const col of strictRejectAiCols) {
+      const rRej = parseFusionTable(`mutant,${col},plddt\nWT,1.0,60\n`);
+      assert(
+        rRej.rows.length === 0 &&
+          !rRej.hasPlddt &&
+          rRej.candidateScoreColumns.length === 0 &&
+          rRej.errors.length === 1,
+        `Expected non-prediction/unknown-suffix column "${col}" to be rejected, got ${JSON.stringify(rRej)}`,
+      );
+    }
+
+    // 13c. Valid positive-grammar model family + size/variant/prediction-score columns MUST PASS
+    const strictValidAiCols = [
+      'ESMC_600M',
+      'ESMC_300M_score',
+      'ESMC_600M_llr',
+      'ESMC_600M_delta_ll',
+      'ESMC_600M_log_likelihood',
+      'ESMC_600M_log_likelihood_ratio',
+      'ESMC_600M_zscore',
+      'ESM2_t33_650M',
+      'ESM2_t36_3B_pred',
+      'ESM2_650M_wt_marginal',
+      'ESM2_650M_masked_marginal',
+      'ESM2_650M_zero_shot',
+      'ESM2_650M_zeroshot_score',
+      'ESM2_150M_ensemble',
+      'ESM2_35M_mean',
+      'ESM2_8M_avg',
+      'MSA_Transformer',
+      'MSA_Transformer_ensemble',
+      'CARP_640M',
+      'ProtSSN_ensemble',
+      'Kermut_score',
+      'PoET_200M',
+      'AMPLIFY_350M',
+      'Ankh_large',
+      'ProGen2_xlarge',
+      'RITA_xl',
+      'Tranception_L',
+      'EVE_ensemble',
+      'VenusREM_score',
+      'VespaG_prediction',
+      'ProSST_2048_fitness',
+      'GEMME_effect',
+      'ai_score_esmc_600m',
+    ];
+    for (const col of strictValidAiCols) {
+      const rAcc = parseFusionTable(`mutant,${col},plddt\nWT,-1.5,60\n`);
+      assert(
+        rAcc.errors.length === 0 &&
+          rAcc.hasPlddt &&
+          rAcc.rows.length === 1 &&
+          rAcc.rows[0].plmScore === -1.5 &&
+          rAcc.rows[0].plddt === 60 &&
+          rAcc.selectedScoreColumn === col &&
+          rAcc.candidateScoreColumns.length === 1 &&
+          rAcc.candidateScoreColumns[0] === col,
+        `Expected valid positive-grammar AI column "${col}" to pass, got ${JSON.stringify(rAcc)}`,
+      );
+    }
+  }
+
   console.log(
-    '  [PASS] parseFusionTable validation (presets, outcome/metadata exclusion, compound header rejection, multi-column explicit selection, prior 12 adversarial & valid fixtures)',
+    '  [PASS] parseFusionTable validation (strict pLDDT/confidence vs PAE/pTM/ipTM, strict positive AI score grammar & diagnostic exclusion, presets, multi-column selection, all prior Wave-17 fixtures)',
   );
 }
 

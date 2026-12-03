@@ -98,20 +98,29 @@ export function parseFusionTable(
       .replace(/^_+|_+$/g, '');
 
   // Split headers on both non-alphanumeric separators AND camelCase boundaries while keeping
-  // known single-word model names intact (e.g. ProteinMPNN -> ['proteinmpnn'],
-  // ProteinMPNNRank -> ['proteinmpnn', 'rank'], esm2Coverage -> ['esm2', 'coverage']).
+  // known single-word model/structure names intact (e.g. ProteinMPNN -> ['proteinmpnn'],
+  // ProteinMPNNRank -> ['proteinmpnn', 'rank'], AlphaFold_pLDDT -> ['alphafold', 'plddt'],
+  // esm2Coverage -> ['esm2', 'coverage']).
   const tokenizeHeader = (raw: string): string[] => {
     const preserved = raw
       .trim()
+      .replace(/alphafold[23]?/gi, (m) => ` ${m.toLowerCase()} `)
+      .replace(/esmfold/gi, ' esmfold ')
+      .replace(/colabfold/gi, ' colabfold ')
+      .replace(/openfold/gi, ' openfold ')
       .replace(/proteinmpnn/gi, ' proteinmpnn ')
       .replace(/alphamissense/gi, ' alphamissense ')
       .replace(/evmutation/gi, ' evmutation ')
       .replace(/trancepteve/gi, ' trancepteve ')
+      .replace(/tranception/gi, ' tranception ')
       .replace(/saprot/gi, ' saprot ')
       .replace(/prosst/gi, ' prosst ')
+      .replace(/protssn/gi, ' protssn ')
       .replace(/venusrem/gi, ' venusrem ')
       .replace(/vespag/gi, ' vespag ')
+      .replace(/(^|[^a-z0-9])b_?factor(?=$|[^a-z0-9])/gi, '$1 bfactor ')
       .replace(/plddt/gi, ' plddt ')
+      .replace(/iptm/gi, ' iptm ')
       .replace(/pvalue/gi, ' pvalue ')
       .replace(/qvalue/gi, ' qvalue ')
       .replace(/dms_?score/gi, ' dms score ');
@@ -246,9 +255,63 @@ export function parseFusionTable(
     'delta_g',
   ]);
 
-  // Metadata / QC / identifier / uncertainty / non-prediction tokens that disqualify ANY header
-  // (including compound headers such as esm2_coverage, esmc_rank, esm2_std, esm2_pvalue, etc.).
+  // Metadata / QC / identifier / uncertainty / diagnostic / non-prediction tokens that disqualify
+  // ANY header (including compound headers such as ESMC_uncertainty, esm2_coverage, esmc_rank,
+  // ESM2_entropy, ESM2_perplexity, ESM2_neff, esm2_std, esm2_pvalue, etc.).
   const METADATA_TOKENS = new Set([
+    'uncertainty',
+    'uncert',
+    'unc',
+    'entropy',
+    'perplexity',
+    'ppl',
+    'sigma',
+    'ci',
+    'lower',
+    'upper',
+    'margin',
+    'width',
+    'interval',
+    'noise',
+    'calibration',
+    'calib',
+    'temperature',
+    'temp',
+    'loss',
+    'pae',
+    'ptm',
+    'iptm',
+    'rmsd',
+    'tmscore',
+    'sasa',
+    'rsa',
+    'asa',
+    'bfactor',
+    'neff',
+    'eff',
+    'weight',
+    'weights',
+    'flag',
+    'status',
+    'pass',
+    'valid',
+    'missing',
+    'quality',
+    'qc',
+    'pct',
+    'percentile',
+    'quantile',
+    'runtime',
+    'time',
+    'ms',
+    'sec',
+    'seconds',
+    'memory',
+    'mem',
+    'token',
+    'tokens',
+    'length',
+    'len',
     'coverage',
     'cov',
     'depth',
@@ -256,25 +319,8 @@ export function parseFusionTable(
     'reads',
     'count',
     'counts',
-    'id',
-    'ids',
-    'idx',
-    'index',
-    'indices',
-    'pos',
-    'position',
-    'positions',
-    'residue',
-    'residues',
-    'res',
-    'length',
-    'len',
-    'plddt',
-    'confidence',
-    'conf',
-    'pae',
-    'ptm',
-    'iptm',
+    'rank',
+    'ranks',
     'std',
     'stdev',
     'stddev',
@@ -291,10 +337,20 @@ export function parseFusionTable(
     'fdr',
     'qvalue',
     'qval',
-    'rank',
-    'ranks',
-    'percentile',
-    'quantile',
+    'plddt',
+    'confidence',
+    'conf',
+    'id',
+    'ids',
+    'idx',
+    'index',
+    'indices',
+    'pos',
+    'position',
+    'positions',
+    'residue',
+    'residues',
+    'res',
     'nmut',
     'nummut',
     'hamming',
@@ -339,10 +395,6 @@ export function parseFusionTable(
     'chains',
     'offset',
     'msa',
-    'neff',
-    'entropy',
-    'flag',
-    'status',
     'note',
     'notes',
     'comment',
@@ -359,15 +411,6 @@ export function parseFusionTable(
     'taxon',
     'species',
     'organism',
-    'rsa',
-    'sasa',
-    'bfactor',
-    'runtime',
-    'time',
-    'ms',
-    'sec',
-    'seconds',
-    'memory',
     'version',
     'checksum',
     'hash',
@@ -386,8 +429,142 @@ export function parseFusionTable(
     'std_dev',
     'std_err',
     'b_factor',
+    'ci_low',
+    'ci_high',
+    'tm_score',
   ]);
 
+  // Tokens that explicitly disqualify a column from being matched as per-residue pLDDT / confidence.
+  const PLDDT_REJECT_TOKENS = new Set([
+    'pae',
+    'ptm',
+    'iptm',
+    'rmsd',
+    'tm',
+    'tmscore',
+    'distance',
+    'dist',
+    'error',
+    'err',
+    'uncertainty',
+    'uncert',
+    'unc',
+    'std',
+    'stdev',
+    'stddev',
+    'sd',
+    'se',
+    'sem',
+    'stderr',
+    'var',
+    'variance',
+    'entropy',
+    'perplexity',
+    'ppl',
+    'rank',
+    'ranks',
+    'coverage',
+    'cov',
+    'depth',
+    'sigma',
+    'ci',
+    'lower',
+    'upper',
+    'margin',
+    'width',
+    'interval',
+    'noise',
+    'loss',
+    'pvalue',
+    'pval',
+    'fdr',
+    'qvalue',
+    'qval',
+    'count',
+    'counts',
+    'reads',
+    'bin',
+    'binary',
+    'class',
+    'label',
+    'flag',
+    'status',
+    'dms',
+    'ddg',
+  ]);
+
+  const PLDDT_REJECT_BIGRAMS = new Set([
+    'tm_score',
+    'std_dev',
+    'std_err',
+    'p_value',
+    'p_val',
+    'q_value',
+    'q_val',
+    'ci_low',
+    'ci_high',
+    'score_bin',
+  ]);
+
+  // Strict allowlist of qualifiers permitted alongside an explicit "plddt" token.
+  const PLDDT_QUALIFIER_TOKENS = new Set([
+    'af',
+    'af2',
+    'af3',
+    'alphafold',
+    'alphafold2',
+    'alphafold3',
+    'colabfold',
+    'esmfold',
+    'openfold',
+    'mean',
+    'avg',
+    'average',
+    'median',
+    'site',
+    'residue',
+    'res',
+    'local',
+    'per',
+    'structure',
+    'structural',
+    'model',
+    'score',
+    'bfactor',
+    'pred',
+    'predicted',
+    'wt',
+    'mutant',
+    'mutation',
+    'variant',
+  ]);
+
+  // Strict allowlist of qualifiers permitted alongside an explicit "confidence" token.
+  const CONFIDENCE_QUALIFIER_TOKENS = new Set([
+    'af',
+    'af2',
+    'af3',
+    'alphafold',
+    'alphafold2',
+    'alphafold3',
+    'colabfold',
+    'esmfold',
+    'openfold',
+    'model',
+    'local',
+    'residue',
+    'res',
+    'site',
+    'per',
+    'structure',
+    'structural',
+    'mean',
+    'avg',
+    'average',
+    'score',
+  ]);
+
+  // Generic (non-model-family) exact AI prediction score headers.
   const AI_SCORE_EXACT_HEADERS = new Set([
     'ai',
     'ai_score',
@@ -414,96 +591,220 @@ export function parseFusionTable(
     'model_score',
     'model_pred',
     'model_prediction',
-    'esm',
-    'esm1b',
-    'esm1v',
-    'esm2',
-    'esm2_650m',
-    'esm2_3b',
-    'esm2_15b',
-    'esmc',
-    'esmc_300m',
-    'esmc_600m',
-    'gemme',
-    'prosst',
-    'prosst_2048',
-    'vespa',
-    'vespag',
-    'venusrem',
-    'tranception',
-    'trancepteve',
-    'saprot',
-    'sa_prot',
-    'poet',
-    'evmutation',
-    'eve',
-    'esm_if',
-    'esm_if1',
-    'proteinmpnn',
-    'mpnn',
-    'alphamissense',
     'am_score',
     'am_pathogenicity',
   ]);
 
-  // Matched on token boundary only (norm === p || norm.startsWith(p + '_')) so arbitrary
-  // glued tokens like "esm2coverage" or "event" never false-match.
-  const AI_SCORE_PREFIXES = [
-    'ai_score',
-    'plm_score',
-    'model_score',
-    'zero_shot',
-    'log_likelihood',
-    'delta_ll',
-    'delta_llr',
+  // Multi-token recognized AI model family prefixes (checked longest-first on separator tokens).
+  const AI_MODEL_MULTI_PREFIXES: readonly (readonly string[])[] = [
+    ['msa', 'transformer'],
+    ['sa', 'prot'],
+    ['protein', 'mpnn'],
+    ['alpha', 'missense'],
+    ['esm', 'if1'],
+    ['esm', 'if'],
+    ['esm', '1b'],
+    ['esm', '1v'],
+    ['esm', '2'],
+    ['esm', 'c'],
+    ['progen', '2'],
+  ];
+
+  // Single-token recognized AI model family prefixes.
+  const AI_MODEL_FAMILY_TOKENS = new Set([
     'esm',
     'esm1b',
     'esm1v',
     'esm2',
     'esmc',
-    'esm_if',
-    'esm_if1',
+    'esmif',
+    'esmif1',
     'gemme',
     'prosst',
     'vespa',
     'vespag',
     'venusrem',
+    'proteinmpnn',
+    'mpnn',
     'tranception',
     'trancepteve',
     'saprot',
-    'sa_prot',
-    'poet',
-    'alphamissense',
-    'proteinmpnn',
-    'mpnn',
-    'evmutation',
     'eve',
+    'evmutation',
+    'carp',
+    'protssn',
+    'kermut',
+    'poet',
+    'amplify',
+    'ankh',
+    'progen',
+    'progen2',
+    'rita',
+    'alphamissense',
+  ]);
+
+  // Generic multi-token AI score prefixes that may optionally be qualified by model/variant/score tokens.
+  const AI_GENERIC_MULTI_PREFIXES: readonly (readonly string[])[] = [
+    ['ai', 'score'],
+    ['plm', 'score'],
+    ['model', 'score'],
+    ['zero', 'shot'],
+    ['log', 'likelihood'],
+    ['delta', 'll'],
+    ['delta', 'llr'],
   ];
+
+  // Strict positive grammar (i): recognized model size / variant / version / aggregation tokens.
+  const AI_MODEL_VARIANT_TOKENS = new Set([
+    '8m',
+    '35m',
+    '38m',
+    '76m',
+    '120m',
+    '150m',
+    '200m',
+    '300m',
+    '350m',
+    '600k',
+    '600m',
+    '640m',
+    '650m',
+    '1b',
+    '3b',
+    '6b',
+    '15b',
+    '20',
+    '128',
+    '512',
+    '1024',
+    '2048',
+    '4096',
+    't6',
+    't12',
+    't30',
+    't33',
+    't36',
+    't48',
+    'ur50d',
+    'af2',
+    'pdb',
+    '3di',
+    'oas',
+    'bfd90',
+    'retrieval',
+    'v1',
+    'v2',
+    'v3',
+    'v4',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    'tiny',
+    'small',
+    'medium',
+    'base',
+    'large',
+    'xl',
+    'xlarge',
+    'xxl',
+    's',
+    'm',
+    'l',
+    'single',
+    'paired',
+    'zeroshot',
+    'masked',
+    'pseudo',
+    'marginal',
+    'marginals',
+    'ensemble',
+    'mean',
+    'avg',
+    'sum',
+  ]);
+
+  // Strict positive grammar (ii): explicit prediction-score suffix tokens.
+  const AI_SCORE_SUFFIX_TOKENS = new Set([
+    'score',
+    'scores',
+    'pred',
+    'prediction',
+    'predictions',
+    'predicted',
+    'llr',
+    'll',
+    'dllr',
+    'loglikelihood',
+    'likelihood',
+    'fitness',
+    'effect',
+    'logit',
+    'logits',
+    'prob',
+    'probability',
+    'zscore',
+    'z',
+    'pathogenicity',
+  ]);
+
+  const AI_ALLOWED_TRIGRAMS = new Set(['log_likelihood_ratio']);
+
+  const AI_ALLOWED_BIGRAMS = new Set([
+    'delta_ll',
+    'delta_llr',
+    'log_likelihood',
+    'ai_score',
+    'plm_score',
+    'model_score',
+    'z_score',
+    'zero_shot',
+    'wt_marginal',
+    'masked_marginal',
+    'no_retrieval',
+  ]);
 
   const ACCEPTED_AI_HEADERS_HINT =
     'ai_score, score, plm_score, llr, esm2, esmc, gemme, prosst, vespag, venusrem, prediction';
 
   const isMutantHeader = (norm: string) => MUTANT_HEADERS.has(norm);
 
-  const isStrictPlddtHeader = (norm: string) =>
-    norm === 'plddt' ||
-    norm === 'af2' ||
-    norm === 'alphafold' ||
-    norm === 'alphafold_confidence' ||
-    norm === 'af2_confidence' ||
-    norm === 'af2_plddt' ||
-    norm === 'alphafold_plddt' ||
-    norm === 'plddt_score' ||
-    norm === 'mean_plddt' ||
-    norm.startsWith('af2_') ||
-    norm.startsWith('alphafold_') ||
-    (norm.includes('plddt') && !AI_SCORE_PREFIXES.some((p) => norm.startsWith(`${p}_`)));
+  const hasPlddtRejectToken = (raw: string, norm: string): boolean => {
+    if (!norm) return true;
+    const sepTokens = norm.split('_').filter(Boolean);
+    const camelTokens = tokenizeHeader(raw);
+    if (
+      sepTokens.some((tok) => PLDDT_REJECT_TOKENS.has(tok)) ||
+      camelTokens.some((tok) => PLDDT_REJECT_TOKENS.has(tok))
+    ) {
+      return true;
+    }
+    return (
+      hasBigram(sepTokens, PLDDT_REJECT_BIGRAMS) ||
+      hasBigram(camelTokens, PLDDT_REJECT_BIGRAMS)
+    );
+  };
 
-  const isPlddtHeader = (norm: string) =>
-    isStrictPlddtHeader(norm) ||
-    norm === 'confidence' ||
-    norm === 'structural_confidence' ||
-    norm === 'structure_confidence';
+  // Tier 1 (highest priority): explicit per-residue pLDDT header.
+  // NEVER matches bare "alphafold" / "af" / "af2" or PAE/pTM/ipTM/RMSD/TM-score/error/uncertainty metrics.
+  const isStrictPlddtHeader = (raw: string, norm: string): boolean => {
+    if (!norm || hasPlddtRejectToken(raw, norm)) return false;
+    const tokens = tokenizeHeader(raw);
+    if (!tokens.includes('plddt')) return false;
+    return tokens.every((tok) => tok === 'plddt' || PLDDT_QUALIFIER_TOKENS.has(tok));
+  };
+
+  // Tier 2 (used only when no explicit pLDDT header is present): explicit local/AF confidence header.
+  const isExplicitConfidenceHeader = (raw: string, norm: string): boolean => {
+    if (!norm || hasPlddtRejectToken(raw, norm)) return false;
+    const tokens = tokenizeHeader(raw);
+    if (!tokens.includes('confidence')) return false;
+    return tokens.every((tok) => tok === 'confidence' || CONFIDENCE_QUALIFIER_TOKENS.has(tok));
+  };
+
+  const isPlddtHeader = (raw: string, norm: string): boolean =>
+    isStrictPlddtHeader(raw, norm) || isExplicitConfidenceHeader(raw, norm);
 
   const isExperimentalOutcomeHeader = (raw: string, norm: string): boolean => {
     if (!norm) return false;
@@ -522,14 +823,22 @@ export function parseFusionTable(
     );
   };
 
+  const hasDisqualifyingMetaToken = (tokens: string[]): boolean => {
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      // Permit "wt" strictly as part of the "wt_marginal" scoring mode and "msa" strictly as "msa_transformer".
+      if (tok === 'wt' && i + 1 < tokens.length && tokens[i + 1] === 'marginal') continue;
+      if (tok === 'msa' && i === 0 && i + 1 < tokens.length && tokens[1] === 'transformer') continue;
+      if (METADATA_TOKENS.has(tok)) return true;
+    }
+    return false;
+  };
+
   const hasMetadataToken = (raw: string, norm: string): boolean => {
     if (!norm) return false;
     const sepTokens = norm.split('_').filter(Boolean);
     const camelTokens = tokenizeHeader(raw);
-    if (
-      sepTokens.some((tok) => METADATA_TOKENS.has(tok)) ||
-      camelTokens.some((tok) => METADATA_TOKENS.has(tok))
-    ) {
+    if (hasDisqualifyingMetaToken(sepTokens) || hasDisqualifyingMetaToken(camelTokens)) {
       return true;
     }
     return (
@@ -537,12 +846,88 @@ export function parseFusionTable(
     );
   };
 
+  const hasOnlyAllowedAiSuffixTokens = (
+    tokens: string[],
+    allowNestedModelFamily: boolean,
+  ): boolean => {
+    let idx = 0;
+    while (idx < tokens.length) {
+      if (
+        idx + 2 < tokens.length &&
+        AI_ALLOWED_TRIGRAMS.has(`${tokens[idx]}_${tokens[idx + 1]}_${tokens[idx + 2]}`)
+      ) {
+        idx += 3;
+        continue;
+      }
+      if (
+        idx + 1 < tokens.length &&
+        AI_ALLOWED_BIGRAMS.has(`${tokens[idx]}_${tokens[idx + 1]}`)
+      ) {
+        idx += 2;
+        continue;
+      }
+      if (allowNestedModelFamily) {
+        let matchedMulti = false;
+        for (const prefix of AI_MODEL_MULTI_PREFIXES) {
+          if (
+            idx + prefix.length <= tokens.length &&
+            prefix.every((p, j) => tokens[idx + j] === p)
+          ) {
+            idx += prefix.length;
+            matchedMulti = true;
+            break;
+          }
+        }
+        if (matchedMulti) continue;
+        if (AI_MODEL_FAMILY_TOKENS.has(tokens[idx])) {
+          idx += 1;
+          continue;
+        }
+      }
+      if (
+        AI_MODEL_VARIANT_TOKENS.has(tokens[idx]) ||
+        AI_SCORE_SUFFIX_TOKENS.has(tokens[idx])
+      ) {
+        idx += 1;
+        continue;
+      }
+      return false;
+    }
+    return true;
+  };
+
   const isAiScoreHeader = (raw: string, norm: string): boolean => {
-    if (!norm || isMutantHeader(norm) || isPlddtHeader(norm)) return false;
+    if (!norm || isMutantHeader(norm) || isPlddtHeader(raw, norm)) return false;
     if (isExperimentalOutcomeHeader(raw, norm)) return false;
     if (hasMetadataToken(raw, norm)) return false;
     if (AI_SCORE_EXACT_HEADERS.has(norm)) return true;
-    return AI_SCORE_PREFIXES.some((prefix) => norm === prefix || norm.startsWith(`${prefix}_`));
+
+    const sepTokens = norm.split('_').filter(Boolean);
+    if (sepTokens.length === 0) return false;
+
+    for (const prefix of AI_MODEL_MULTI_PREFIXES) {
+      if (
+        sepTokens.length >= prefix.length &&
+        prefix.every((p, j) => sepTokens[j] === p)
+      ) {
+        return hasOnlyAllowedAiSuffixTokens(sepTokens.slice(prefix.length), false);
+      }
+    }
+
+    if (AI_MODEL_FAMILY_TOKENS.has(sepTokens[0])) {
+      return hasOnlyAllowedAiSuffixTokens(sepTokens.slice(1), false);
+    }
+
+    for (const prefix of AI_GENERIC_MULTI_PREFIXES) {
+      if (
+        sepTokens.length >= prefix.length &&
+        prefix.every((p, j) => sepTokens[j] === p)
+      ) {
+        return hasOnlyAllowedAiSuffixTokens(sepTokens.slice(prefix.length), true);
+      }
+    }
+
+    return false;
   };
 
   let isHeadered = false;
@@ -551,10 +936,10 @@ export function parseFusionTable(
     startRow = 1;
     const normalized = firstCols.map(normalizeHeader);
 
-    // Prefer strict pLDDT / AlphaFold headers before generic "confidence"
-    let plddtCand = normalized.findIndex((c) => isStrictPlddtHeader(c));
+    // Prioritize explicit per-residue pLDDT headers over generic/AF confidence headers.
+    let plddtCand = firstCols.findIndex((raw, i) => isStrictPlddtHeader(raw, normalized[i]));
     if (plddtCand < 0) {
-      plddtCand = normalized.findIndex((c) => isPlddtHeader(c));
+      plddtCand = firstCols.findIndex((raw, i) => isExplicitConfidenceHeader(raw, normalized[i]));
     }
     if (plddtCand >= 0) plddtIdx = plddtCand;
 
