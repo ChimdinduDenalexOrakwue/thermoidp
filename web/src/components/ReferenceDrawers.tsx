@@ -59,16 +59,18 @@ export function ReferenceDrawersAndFooter() {
                     <span className="mono">+0.1254</span> across all 217 ProteinGym studies (
                     <span className="mono">+0.209</span> on stability, <span className="mono">+0.340</span> on membrane
                     helices). It cannot map conserved enzyme active sites. Use confidence gating on solid proteins: at{' '}
-                    <span className="mono">pLDDT ≥ 75</span>, physics weight is <span className="mono">0%</span> while
-                    keeping within-assay z-score standardization.
+                    <span className="mono">pLDDT ≥ 75</span>, each variant keeps its own standardized AI score untouched
+                    (<span className="mono">0%</span> chemistry weight), while chemistry only adjusts low-confidence
+                    sites (which can still change relative order in a mixed table).
                   </div>
                   <div>
-                    <strong>Confidence intervals &amp; data:</strong> All 6 tested AI baselines show positive
-                    pLDDT-gated gains overall. Grouped 95% CIs (5,000 draws) stay strictly above zero for 3/6 (
-                    <span className="mono">ESMC-600M</span>, <span className="mono">GEMME</span>,{' '}
-                    <span className="mono">ESM2-650M</span>) and cross zero for 3/6 (<span className="mono">VenusREM</span>
-                    , <span className="mono">ProSST-2048</span>, <span className="mono">VespaG</span>) because only
-                    15/217 studies have mean <span className="mono">pLDDT &lt; 75</span>. Full files live in{' '}
+                    <strong>Confidence intervals &amp; data:</strong> Across all 217 studies, all 6 tested AI baselines
+                    show positive pLDDT-gated point shifts. Grouped 95% CIs (5,000 draws) stay strictly above zero for
+                    3/6 (<span className="mono">ESMC-600M</span>, <span className="mono">GEMME</span>,{' '}
+                    <span className="mono">ESM2-650M</span>) and cross zero for 3/6 (
+                    <span className="mono">VenusREM</span>, <span className="mono">ProSST-2048</span>,{' '}
+                    <span className="mono">VespaG</span>) because only 15/217 studies have mean{' '}
+                    <span className="mono">pLDDT &lt; 75</span>. Full files live in{' '}
                     <a
                       href="https://github.com/ChimdinduDenalexOrakwue/thermoidp/releases/tag/v0.1.0-eval-artifacts"
                       target="_blank"

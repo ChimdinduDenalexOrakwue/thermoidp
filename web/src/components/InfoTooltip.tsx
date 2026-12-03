@@ -34,7 +34,7 @@ export function InfoTooltip({
 
     const tr = trig.getBoundingClientRect();
     const pr = pop.getBoundingClientRect();
-    const vw = window.innerWidth;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = window.innerHeight;
     const pad = 12;
     const gap = 8;
@@ -45,27 +45,27 @@ export function InfoTooltip({
     } else if (align === 'center') {
       left = tr.left + tr.width / 2 - pr.width / 2;
     }
-    if (left + pr.width > vw - pad) {
-      left = vw - pad - pr.width;
-    }
-    if (left < pad) {
-      left = pad;
-    }
+    const maxLeft = Math.max(pad, vw - pad - pr.width);
+    left = Math.min(Math.max(left, pad), maxLeft);
 
     let top = tr.bottom + gap;
-    if (top + pr.height > vh - pad && tr.top - gap - pr.height >= pad) {
-      top = tr.top - gap - pr.height;
+    const maxTop = Math.max(pad, vh - pad - pr.height);
+    if (top + pr.height > vh - pad) {
+      if (tr.top - gap - pr.height >= pad) {
+        top = tr.top - gap - pr.height;
+      } else {
+        top = maxTop;
+      }
     }
-    if (top < pad) {
-      top = pad;
-    }
+    top = Math.min(Math.max(top, pad), maxTop);
 
-    pop.style.left = `${Math.round(left)}px`;
-    pop.style.top = `${Math.round(top)}px`;
+    pop.style.left = `${Math.floor(left)}px`;
+    pop.style.top = `${Math.floor(top)}px`;
   }, [align]);
 
   useLayoutEffect(() => {
     if (!open) return;
+    window.dispatchEvent(new CustomEvent('thermoidp-tooltip-open', { detail: tipId }));
     positionPopover();
     window.addEventListener('resize', positionPopover);
     window.addEventListener('scroll', positionPopover, true);
@@ -73,10 +73,17 @@ export function InfoTooltip({
       window.removeEventListener('resize', positionPopover);
       window.removeEventListener('scroll', positionPopover, true);
     };
-  }, [open, positionPopover]);
+  }, [open, positionPopover, tipId]);
 
   useEffect(() => {
     if (!open) return;
+    const handleOtherOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== tipId) {
+        setPinned(false);
+        setHovered(false);
+        setFocused(false);
+      }
+    };
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -96,13 +103,15 @@ export function InfoTooltip({
         setFocused(false);
       }
     };
+    window.addEventListener('thermoidp-tooltip-open', handleOtherOpen);
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKey);
     return () => {
+      window.removeEventListener('thermoidp-tooltip-open', handleOtherOpen);
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [open]);
+  }, [open, tipId]);
 
   const popoverNode =
     open && typeof document !== 'undefined'
@@ -130,7 +139,8 @@ export function InfoTooltip({
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
-        if (!wrapRef.current?.contains(e.relatedTarget as Node | null)) {
+        const next = e.relatedTarget as Node | null;
+        if (!wrapRef.current?.contains(next) && !popoverRef.current?.contains(next)) {
           setFocused(false);
         }
       }}

@@ -14,29 +14,33 @@ export function BenchmarksSection() {
             </p>
           </div>
           <span className="section-verdigris section-verdigris-tip">
-            <span>6/6 positive gains · 3/6 CIs &gt; 0</span>
+            <span>6/6 positive shifts · 3/6 CIs &gt; 0</span>
             <InfoTooltip
               ariaLabel="Explain bootstrap confidence intervals"
               align="right"
-              content="Under pLDDT-gated fusion across all 217 ProteinGym v1.3 studies (5,000 grouped bootstraps), all 6 AI baselines show positive point estimates: grouped 95% CIs are strictly > 0 for 3/6 (ESMC-600M, GEMME, ESM2-650M) and cross zero for 3/6 (VenusREM, ProSST-2048, VespaG)."
+              content="With pLDDT-gated blending across all 217 ProteinGym v1.3 studies (5,000 grouped bootstraps), all 6 AI baselines show positive point shifts. Grouped 95% CIs stay strictly above zero for 3/6 (ESMC-600M, GEMME, ESM2-650M) and cross zero for 3/6 (VenusREM, ProSST-2048, VespaG)."
             />
           </span>
         </div>
 
-        {/* Two Illustrated Regime Cards (Crisp 1-2 sentences + technical info tooltips) */}
+        {/* Two Illustrated Regime Cards (Crisp plain English + technical info tooltips) */}
         <div className="regime-grid">
           <div className="regime-card-v2 folded">
             <FixedFoldRegimeSvg />
             <div className="regime-card-v2-body">
               <h3 className="regime-title">AI leads on solid 3D shapes</h3>
               <p className="regime-copy">
-                AI models shine on rigid proteins with fixed 3D folds. When AlphaFold confidence is high (pLDDT ≥ 75),
-                ThermoIDP sets chemistry weight to 0% and keeps the AI ranking intact.{' '}
-                <InfoTooltip
-                  ariaLabel="Technical details for high-confidence sites"
-                  align="left"
-                  content="At pLDDT ≥ 75, ThermoIDP applies 0% physics weight while keeping within-assay z-score standardization of base AI scores (Δ|ρ| = −0.0003 across 161 high-confidence assays with mean pLDDT ≥ 85)."
-                />
+                AI models shine on solid 3D folds. At high AlphaFold2 confidence (pLDDT ≥ 75), each variant keeps its
+                own standardized AI score untouched (0% chemistry weight added). Chemistry only adjusts low-confidence
+                sites. In a mixed table, those shifted sites can still change relative{' '}
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  order.{' '}
+                  <InfoTooltip
+                    ariaLabel="Technical details for high-confidence sites"
+                    align="left"
+                    content="At pLDDT ≥ 75, ThermoIDP adds 0% chemistry weight so each site keeps its own standardized AI score (z-score) fixed. Low-confidence sites (< 75) still shift, so relative order can change in a mixed table (Δ|ρ| = −0.0003 across 161 high-confidence studies with mean pLDDT ≥ 85)."
+                  />
+                </span>
               </p>
             </div>
           </div>
@@ -46,13 +50,17 @@ export function BenchmarksSection() {
             <div className="regime-card-v2-body">
               <h3 className="regime-title">Chemistry helps on loose strands</h3>
               <p className="regime-copy">
-                Loose strands have no fixed fold, so AI models often guess poorly. ThermoIDP ranks #1 of 97 models on
-                the 3 disordered amyloid benchmarks and improves all 6 tested AI baselines.{' '}
-                <InfoTooltip
-                  ariaLabel="Scope and statistical interval details"
-                  align="right"
-                  content="'#1 of 97' applies strictly to the 3 disordered amyloid benchmarks (Aβ42, TDP-43, α-Synuclein; mean |ρ|). Across all 217 studies, standalone ThermoIDP averages +0.1254; pLDDT-gated fusion yields positive point estimates for 6/6 AI models (grouped 95% CIs strictly > 0 for 3/6; crossing zero for 3/6)."
-                />
+                Loose strands have no fixed fold, so AI models often guess poorly. ThermoIDP ranks #1 of 97 on the 3
+                amyloid benchmarks. Across all 217 tests, all 6 AI baselines show positive point shifts. Three of 6
+                have grouped 95% CIs strictly above zero (ESMC-600M, GEMME, ESM2-650M); the other 3 cross{' '}
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  zero.{' '}
+                  <InfoTooltip
+                    ariaLabel="Scope and statistical interval details"
+                    align="right"
+                    content="'#1 of 97' applies strictly to the 3 disordered amyloid benchmarks (Aβ42, TDP-43, α-Synuclein; mean |ρ|). Across all 217 studies, standalone ThermoIDP averages +0.1254. Under pLDDT-gated fusion, all 6 AI baselines show positive point shifts: grouped 95% CIs are strictly > 0 for 3/6 (ESMC-600M, GEMME, ESM2-650M) and cross zero for 3/6 (VenusREM, ProSST-2048, VespaG)."
+                  />
+                </span>
               </p>
             </div>
           </div>
@@ -180,7 +188,7 @@ export function BenchmarksSection() {
                 <InfoTooltip
                   ariaLabel="Explain structure-aware AI model fusion"
                   align="left"
-                  content="Adds chemistry only where AlphaFold2 confidence (pLDDT) is under 75. Sites at pLDDT ≥ 75 get 0% physics weight while keeping within-assay z-scored AI scores. All 6 baselines show positive all-217 point estimates: grouped 95% CIs are strictly > 0 for 3/6 (ESMC-600M, GEMME, ESM2-650M) and cross zero for 3/6 (VenusREM, ProSST-2048, VespaG)."
+                  content="Adds chemistry only where AlphaFold2 confidence (pLDDT) is under 75. Each variant at pLDDT ≥ 75 keeps its own standardized AI score untouched (0% chemistry weight), though shifted low-confidence sites can still change relative order in a mixed table. Across all 217 tests, all 6 baselines show positive point shifts: grouped 95% CIs are strictly > 0 for 3/6 (ESMC-600M, GEMME, ESM2-650M) and cross zero for 3/6 (VenusREM, ProSST-2048, VespaG)."
                 />
               </span>
             </div>
@@ -237,14 +245,16 @@ export function BenchmarksSection() {
                 </svg>
               </summary>
               <p className="tech-details-body">
-                All 6 pLDDT-gated gains have positive all-217 point estimates. Grouped 95% CIs (5,000 draws) are
-                strictly above zero for 3/6 (<span className="mono">ESMC-600M</span>, <span className="mono">GEMME</span>,{' '}
-                <span className="mono">ESM2-650M</span>) and cross zero for 3/6 (<span className="mono">VenusREM</span>,{' '}
-                <span className="mono">ProSST-2048</span>, <span className="mono">VespaG</span>) because only 15 of 217
-                studies (&lt;7%) have mutated-site mean pLDDT &lt; 75. Setting 0% physics weight at pLDDT ≥ 75 keeps
-                within-assay z-score standardization of base AI scores. *<span className="mono">VenusREM</span> ranks
-                #2 overall on ProteinGym v1.3 (<span className="mono">0.5182</span>, tied at{' '}
-                <span className="mono">0.518</span> with #1 AIDO Protein-RAG 16B).
+                Across all 217 studies, all 6 pLDDT-gated blends show positive point shifts. Grouped 95% CIs (5,000
+                draws) stay strictly above zero for 3/6 (<span className="mono">ESMC-600M</span>,{' '}
+                <span className="mono">GEMME</span>, <span className="mono">ESM2-650M</span>) and cross zero for 3/6 (
+                <span className="mono">VenusREM</span>, <span className="mono">ProSST-2048</span>,{' '}
+                <span className="mono">VespaG</span>) because only 15 of 217 studies (&lt;7%) have mutated-site mean
+                pLDDT &lt; 75. At pLDDT ≥ 75, each variant keeps its own standardized AI score untouched (0% chemistry
+                weight), while chemistry adjusts only low-confidence sites (which can still change relative order in a
+                mixed table). *<span className="mono">VenusREM</span> ranks #2 overall on ProteinGym v1.3 (
+                <span className="mono">0.5182</span>, tied at <span className="mono">0.518</span> with #1 AIDO
+                Protein-RAG 16B).
               </p>
             </details>
           </div>

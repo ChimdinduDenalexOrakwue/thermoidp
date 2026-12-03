@@ -524,7 +524,7 @@ export function AiFusionPanel({
               <InfoTooltip
                 ariaLabel="Explain AlphaFold confidence gating"
                 align="left"
-                content="Adds chemistry only where AlphaFold2 confidence (pLDDT) is under 75, using w = clip((75 − pLDDT)/25, 0, 1). High-confidence sites (≥ 75) get 0% physics weight while keeping within-assay z-scored AI scores."
+                content="Adds chemistry only where AlphaFold2 confidence (pLDDT) is under 75, using w = clip((75 − pLDDT)/25, 0, 1). At pLDDT ≥ 75, each variant keeps its own standardized AI score untouched (0% chemistry weight). In a mixed table, shifted low-confidence sites can still change relative order."
               />
             </div>
             <div className="fusion-option-row">
@@ -564,7 +564,7 @@ export function AiFusionPanel({
               <InfoTooltip
                 ariaLabel="Explain automatic gating curve"
                 align="left"
-                content="pLDDT is AlphaFold2's 0–100 confidence score at each site. Low scores (< 50, often loose strands) get 100% chemistry weight. Scores from 50 to 75 fade smoothly down to 0%, leaving high-confidence sites (≥ 75) at 0% physics weight (z-scored AI only)."
+                content="pLDDT is AlphaFold2's 0–100 confidence score at each site. Low scores (< 50, often loose strands) get 100% chemistry weight. Scores from 50 to 75 fade smoothly to 0%. At ≥ 75, each variant keeps its own standardized AI score untouched (0% chemistry), though low-confidence shifts can still change relative order in a mixed table."
               />
             </span>
           </div>
