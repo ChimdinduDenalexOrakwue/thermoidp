@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   fuseAf2Gated,
   fusePlmScores,
@@ -276,13 +276,36 @@ export function AiFusionPanel({
   onChangeFusionMode,
 }: AiFusionPanelProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [scoreColumnChoice, setScoreColumnChoice] = useState<{ headerKey: string; column: string }>({
+    headerKey: '',
+    column: '',
+  });
+
+  const cleanedCsv = useMemo(
+    () =>
+      csvText
+        .split(/\r?\n/)
+        .filter((ln) => !ln.trim().startsWith('#'))
+        .join('\n'),
+    [csvText],
+  );
+
+  const headerKey = useMemo(() => {
+    const firstNonEmpty = cleanedCsv
+      .split(/\r?\n/)
+      .map((ln) => ln.trim())
+      .find((ln) => ln.length > 0);
+    return firstNonEmpty ?? '';
+  }, [cleanedCsv]);
+
+  const activeScoreColumn =
+    scoreColumnChoice.headerKey === headerKey ? scoreColumnChoice.column : '';
 
   const computed = useMemo(() => {
-    const cleanedCsv = csvText
-      .split(/\r?\n/)
-      .filter((ln) => !ln.trim().startsWith('#'))
-      .join('\n');
-    const parsed = parseFusionTable(cleanedCsv);
+    const parsed = parseFusionTable(
+      cleanedCsv,
+      activeScoreColumn ? { scoreColumn: activeScoreColumn } : undefined,
+    );
     if (parsed.rows.length === 0) {
       return {
         parsed,
@@ -357,7 +380,7 @@ export function AiFusionPanel({
       errors: rowErrors,
       fallbackKind,
     };
-  }, [csvText, sequence, offset, af2MeanPlddt, fusionMode]);
+  }, [cleanedCsv, activeScoreColumn, sequence, offset, af2MeanPlddt, fusionMode]);
 
   const handleUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -419,6 +442,32 @@ export function AiFusionPanel({
             spellCheck={false}
             aria-label="Paste AI model scores CSV"
           />
+
+          {computed.parsed.candidateScoreColumns.length >= 2 && (
+            <div
+              className={`fusion-column-picker${!computed.parsed.selectedScoreColumn ? ' needs-selection' : ''}`}
+            >
+              <label htmlFor="fusion-score-column-select" className="fusion-column-label">
+                AI prediction column
+              </label>
+              <select
+                id="fusion-score-column-select"
+                className="fusion-column-select mono"
+                value={computed.parsed.selectedScoreColumn ?? ''}
+                onChange={(e) =>
+                  setScoreColumnChoice({ headerKey, column: e.target.value })
+                }
+                aria-label="Select AI prediction column"
+              >
+                <option value="">— Select one AI score column —</option>
+                {computed.parsed.candidateScoreColumns.map((col) => (
+                  <option key={col} value={col}>
+                    {col}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="fusion-mode-options vertical">
             <div className="fusion-option-row">
@@ -506,8 +555,13 @@ export function AiFusionPanel({
 
           <div className="fusion-meta-row">
             <span>
-              <strong className="mono">{computed.scored.length}</strong> mutations combined · sign alignment with AI
-              scores <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
+              <strong className="mono">{computed.scored.length}</strong> mutations combined
+              {computed.parsed.selectedScoreColumn ? (
+                <>
+                  {' '}· AI column <strong className="mono">{computed.parsed.selectedScoreColumn}</strong>
+                </>
+              ) : null}{' '}
+              · sign alignment with AI scores <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
               <strong className="mono">{computed.fusion.n_untouched_variants}</strong> high-pLDDT sites (≥75) at 0%
               physics weight (z-scored AI)
             </span>
@@ -521,7 +575,11 @@ export function AiFusionPanel({
               <thead>
                 <tr>
                   <th>Mutation</th>
-                  <th className="num">AI score</th>
+                  <th className="num">
+                    {computed.parsed.selectedScoreColumn
+                      ? `AI score (${computed.parsed.selectedScoreColumn})`
+                      : 'AI score'}
+                  </th>
                   <th className="num">
                     Chemistry <span style={{ textTransform: 'none' }}>(ΔF)</span>
                   </th>

@@ -384,16 +384,321 @@ function assert(cond: boolean, msg: string): void {
       res7c.rows[0].plddt === 72,
     `id + recognized esm2_650m CSV failed: ${JSON.stringify(res7c)}`,
   );
-  for (const colName of ['ai', 'score', 'dms_score', 'fitness', 'llr', 'log_likelihood', 'delta_ll', 'plm_score', 'zero_shot', 'gemme', 'prosst_2048', 'vespag', 'venusrem', 'prediction', 'pred', 'model_score']) {
+  for (const colName of [
+    'ai',
+    'score',
+    'fitness',
+    'llr',
+    'log_likelihood',
+    'delta_ll',
+    'plm_score',
+    'zero_shot',
+    'esm2',
+    'esmc',
+    'esm2_650m',
+    'esmc_600m',
+    'gemme',
+    'prosst_2048',
+    'vespag',
+    'venusrem',
+    'saprot',
+    'SaProt_650M_AF2',
+    'ProteinMPNN',
+    'AlphaMissense',
+    'EVmutation',
+    'prediction',
+    'pred',
+    'model_score',
+  ]) {
     const r = parseFusionTable(`variant,${colName}\nK16A,-1.5\n`);
     assert(
-      r.errors.length === 0 && r.rows.length === 1 && r.rows[0].plmScore === -1.5,
+      r.errors.length === 0 &&
+        r.rows.length === 1 &&
+        r.rows[0].plmScore === -1.5 &&
+        r.selectedScoreColumn === colName &&
+        r.candidateScoreColumns.length === 1 &&
+        r.candidateScoreColumns[0] === colName,
       `Recognized AI header "${colName}" failed: ${JSON.stringify(r)}`,
     );
   }
 
+  // 8. Built-in presets demoFusionCsv parse cleanly with 1 qualifying column ("ai_score")
+  for (const preset of Object.values(PRESETS)) {
+    const cleaned = preset.demoFusionCsv
+      .split(/\r?\n/)
+      .filter((ln) => !ln.trim().startsWith('#'))
+      .join('\n');
+    const rPreset = parseFusionTable(cleaned);
+    assert(
+      rPreset.errors.length === 0 &&
+        rPreset.hasPlddt &&
+        rPreset.rows.length >= 5 &&
+        rPreset.selectedScoreColumn === 'ai_score' &&
+        rPreset.candidateScoreColumns.length === 1 &&
+        rPreset.candidateScoreColumns[0] === 'ai_score',
+      `Preset ${preset.id} demoFusionCsv failed: ${JSON.stringify(rPreset)}`,
+    );
+  }
+
+  // 9. Exclude experimental outcome/label columns (DMS_score must NEVER beat ESMC or qualify standalone)
+  {
+    const dmsPlusEsmc = ['mutant,DMS_score,ESMC,plddt', 'WT,0.8,-1.5,60'].join('\n');
+    const rDmsEsmc = parseFusionTable(dmsPlusEsmc);
+    assert(
+      rDmsEsmc.errors.length === 0 &&
+        rDmsEsmc.hasPlddt &&
+        rDmsEsmc.rows.length === 1 &&
+        rDmsEsmc.rows[0].mutant === 'WT' &&
+        rDmsEsmc.rows[0].plmScore === -1.5 &&
+        rDmsEsmc.rows[0].plddt === 60 &&
+        rDmsEsmc.plmColumnName === 'ESMC' &&
+        rDmsEsmc.selectedScoreColumn === 'ESMC' &&
+        rDmsEsmc.candidateScoreColumns.length === 1 &&
+        rDmsEsmc.candidateScoreColumns[0] === 'ESMC',
+      `Expected ESMC (-1.5) to be picked over DMS_score, got ${JSON.stringify(rDmsEsmc)}`,
+    );
+
+    const proteingymFull = [
+      'mutant,DMS_score,DMS_score_bin,esm2_coverage,esmc_rank,ESMC_600M,plddt',
+      'WT,0.8,1,99,2,-2.2,60',
+    ].join('\n');
+    const rPg = parseFusionTable(proteingymFull);
+    assert(
+      rPg.errors.length === 0 &&
+        rPg.rows.length === 1 &&
+        rPg.rows[0].plmScore === -2.2 &&
+        rPg.selectedScoreColumn === 'ESMC_600M' &&
+        rPg.candidateScoreColumns.length === 1 &&
+        rPg.candidateScoreColumns[0] === 'ESMC_600M',
+      `Expected ProteinGym-style CSV to pick ESMC_600M (-2.2), got ${JSON.stringify(rPg)}`,
+    );
+
+    const dmsOnly = ['mutant,DMS_score,plddt', 'WT,0.8,60'].join('\n');
+    const rDmsOnly = parseFusionTable(dmsOnly);
+    assert(
+      rDmsOnly.rows.length === 0 &&
+        !rDmsOnly.hasPlddt &&
+        rDmsOnly.candidateScoreColumns.length === 0 &&
+        rDmsOnly.errors.length === 1 &&
+        rDmsOnly.errors[0].includes('"DMS_score"') &&
+        rDmsOnly.errors[0].toLowerCase().includes('cannot be used as ai predictions'),
+      `Expected DMS_score standalone rejection, got ${JSON.stringify(rDmsOnly)}`,
+    );
+
+    const outcomeHeaders = [
+      'DMS_score',
+      'DMS_score_bin',
+      'dms',
+      'dmsScore',
+      'experimental',
+      'exp_score',
+      'measured',
+      'ground_truth',
+      'groundTruth',
+      'truth',
+      'label',
+      'y_true',
+      'yTrue',
+      'outcome',
+      'assay',
+      'assay_score',
+      'phenotype',
+      'activity',
+      'stability',
+      'ddg',
+      'ddG',
+      'tm',
+      'observed',
+      'target',
+      'fitness_exp',
+      'exp_fitness',
+      'esm2_dms',
+      'esm2_ddG',
+    ];
+    for (const col of outcomeHeaders) {
+      const rOut = parseFusionTable(`mutant,${col},plddt\nWT,0.8,60\n`);
+      assert(
+        rOut.rows.length === 0 &&
+          !rOut.hasPlddt &&
+          rOut.candidateScoreColumns.length === 0 &&
+          rOut.errors.length === 1,
+        `Expected experimental outcome column "${col}" to be rejected, got ${JSON.stringify(rOut)}`,
+      );
+    }
+  }
+
+  // 10. Exclude compound metadata/non-prediction headers (esm2_coverage, esmc_rank, camelCase, etc.)
+  {
+    const compoundMetaHeaders = [
+      'esm2_coverage',
+      'esm2Coverage',
+      'esm2coverage',
+      'esmc_rank',
+      'esmcRank',
+      'esm2_depth',
+      'esm2_reads',
+      'esm2_count',
+      'esm2_counts',
+      'esm2_id',
+      'esm2_idx',
+      'esm2_index',
+      'esm2_pos',
+      'esm2_position',
+      'esm2_residue',
+      'esm2_res',
+      'esm2_length',
+      'esm2_len',
+      'esm2_plddt',
+      'esm2_confidence',
+      'esm2_conf',
+      'esm2_pae',
+      'esm2_ptm',
+      'esm2_std',
+      'esm2_stdev',
+      'esm2_se',
+      'esm2_sem',
+      'esm2_stderr',
+      'esm2_error',
+      'esm2_err',
+      'esm2_var',
+      'esm2_variance',
+      'esm2_pvalue',
+      'esm2_pval',
+      'esm2_p_value',
+      'esm2_fdr',
+      'esm2_qvalue',
+      'esm2_n_mut',
+      'esm2_num_mut',
+      'esm2_hamming',
+      'esm2_distance',
+      'esm2_dist',
+      'esm2_wt',
+      'esm2_mut',
+      'esm2_mutant',
+      'esm2_mutation',
+      'esm2_variant',
+      'esm2_seq',
+      'esm2_sequence',
+      'esm2_aa',
+      'esm2_uniprot',
+      'esm2_gene',
+      'esm2_protein',
+      'esm2_name',
+      'esm2_bin',
+      'esm2_binary',
+      'esm2_class',
+      'esm2_label',
+      'esm2_split',
+      'esm2_fold',
+      'esm2_replicate',
+      'esm2_rep',
+      'esm2_site',
+      'esm2_chain',
+      'esm2_score_bin',
+      'ProteinMPNN_coverage',
+      'ProteinMPNNRank',
+      'prosst_rank',
+      'gemme_coverage',
+      'ai_score_bin',
+      'plm_score_std',
+    ];
+    for (const col of compoundMetaHeaders) {
+      const rMeta = parseFusionTable(`mutant,${col},plddt\nWT,99,60\n`);
+      assert(
+        rMeta.rows.length === 0 &&
+          !rMeta.hasPlddt &&
+          rMeta.candidateScoreColumns.length === 0 &&
+          rMeta.errors.length === 1,
+        `Expected compound metadata column "${col}" to be rejected, got ${JSON.stringify(rMeta)}`,
+      );
+    }
+  }
+
+  // 11. Require explicit column selection when >= 2 qualifying AI score columns exist
+  {
+    const multiAiCsv = ['mutant,ESM2_650M,ESMC_600M,plddt', 'WT,-1.1,-2.2,60'].join('\n');
+    const rAmbig = parseFusionTable(multiAiCsv);
+    assert(
+      rAmbig.rows.length === 0 &&
+        !rAmbig.hasPlddt &&
+        rAmbig.selectedScoreColumn === undefined &&
+        rAmbig.candidateScoreColumns.length === 2 &&
+        rAmbig.candidateScoreColumns[0] === 'ESM2_650M' &&
+        rAmbig.candidateScoreColumns[1] === 'ESMC_600M' &&
+        rAmbig.errors.length === 1 &&
+        rAmbig.errors[0].includes('Multiple AI prediction columns detected') &&
+        rAmbig.errors[0].includes('"ESM2_650M"') &&
+        rAmbig.errors[0].includes('"ESMC_600M"'),
+      `Expected ambiguous multi-AI rejection without scoreColumn, got ${JSON.stringify(rAmbig)}`,
+    );
+
+    const rPickEsmc = parseFusionTable(multiAiCsv, { scoreColumn: 'ESMC_600M' });
+    assert(
+      rPickEsmc.errors.length === 0 &&
+        rPickEsmc.hasPlddt &&
+        rPickEsmc.rows.length === 1 &&
+        rPickEsmc.rows[0].mutant === 'WT' &&
+        rPickEsmc.rows[0].plmScore === -2.2 &&
+        rPickEsmc.rows[0].plddt === 60 &&
+        rPickEsmc.plmColumnName === 'ESMC_600M' &&
+        rPickEsmc.selectedScoreColumn === 'ESMC_600M' &&
+        rPickEsmc.candidateScoreColumns.length === 2,
+      `Expected explicit ESMC_600M selection to succeed (-2.2), got ${JSON.stringify(rPickEsmc)}`,
+    );
+
+    const rPickEsm2 = parseFusionTable(multiAiCsv, { scoreColumn: 'ESM2_650M' });
+    assert(
+      rPickEsm2.errors.length === 0 &&
+        rPickEsm2.rows.length === 1 &&
+        rPickEsm2.rows[0].plmScore === -1.1 &&
+        rPickEsm2.selectedScoreColumn === 'ESM2_650M',
+      `Expected explicit ESM2_650M selection to succeed (-1.1), got ${JSON.stringify(rPickEsm2)}`,
+    );
+
+    const rPickShorthand = parseFusionTable(multiAiCsv, 'ESMC_600M');
+    assert(
+      rPickShorthand.errors.length === 0 &&
+        rPickShorthand.rows.length === 1 &&
+        rPickShorthand.rows[0].plmScore === -2.2,
+      `Expected string shorthand scoreColumn selection to succeed, got ${JSON.stringify(rPickShorthand)}`,
+    );
+
+    const scoreAndEsmc = ['mutant,score,ESMC,plddt', 'WT,0.5,-1.5,60'].join('\n');
+    const rScoreEsmcAmbig = parseFusionTable(scoreAndEsmc);
+    assert(
+      rScoreEsmcAmbig.rows.length === 0 &&
+        rScoreEsmcAmbig.candidateScoreColumns.length === 2 &&
+        rScoreEsmcAmbig.errors.length === 1,
+      `Expected score + ESMC ambiguity rejection, got ${JSON.stringify(rScoreEsmcAmbig)}`,
+    );
+    const rScoreEsmcPicked = parseFusionTable(scoreAndEsmc, { scoreColumn: 'ESMC' });
+    assert(
+      rScoreEsmcPicked.errors.length === 0 && rScoreEsmcPicked.rows[0].plmScore === -1.5,
+      `Expected explicit ESMC selection from score+ESMC to succeed, got ${JSON.stringify(rScoreEsmcPicked)}`,
+    );
+
+    // Explicitly requesting an excluded column (DMS_score) MUST be rejected
+    const dmsAndMulti = ['mutant,DMS_score,ESM2_650M,ESMC_600M,plddt', 'WT,0.8,-1.1,-2.2,60'].join('\n');
+    const rBadPick = parseFusionTable(dmsAndMulti, { scoreColumn: 'DMS_score' });
+    assert(
+      rBadPick.rows.length === 0 &&
+        rBadPick.errors.length === 1 &&
+        rBadPick.candidateScoreColumns.length === 2 &&
+        !rBadPick.candidateScoreColumns.includes('DMS_score'),
+      `Expected explicit selection of excluded DMS_score to fail, got ${JSON.stringify(rBadPick)}`,
+    );
+
+    // Duplicate AI column header must be rejected even if requested
+    const dupAiCsv = ['mutant,score,score,plddt', 'WT,0.1,0.2,60'].join('\n');
+    const rDup = parseFusionTable(dupAiCsv, { scoreColumn: 'score' });
+    assert(
+      rDup.rows.length === 0 && rDup.errors.length === 1,
+      `Expected duplicate AI column name rejection, got ${JSON.stringify(rDup)}`,
+    );
+  }
+
   console.log(
-    '  [PASS] parseFusionTable validation (missing pLM, headerless empty, pLDDT [0,100], missing/unrecognized AI col, numeric ID rejection, ragged row widths, reordered/2-col/3-col valid)',
+    '  [PASS] parseFusionTable validation (presets, outcome/metadata exclusion, compound header rejection, multi-column explicit selection, prior 12 adversarial & valid fixtures)',
   );
 }
 

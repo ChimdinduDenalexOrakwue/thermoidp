@@ -18,21 +18,44 @@ export interface ParsedFusionRow {
   plddt: number | null;
 }
 
+export interface ParseFusionTableOptions {
+  scoreColumn?: string;
+}
+
 export interface ParsedFusionTable {
   rows: ParsedFusionRow[];
   hasPlddt: boolean;
   plmColumnName: string;
+  candidateScoreColumns: string[];
+  selectedScoreColumn?: string;
   errors: string[];
 }
 
-export function parseFusionTable(rawText: string): ParsedFusionTable {
+export function parseFusionTable(
+  rawText: string,
+  options?: ParseFusionTableOptions | string,
+): ParsedFusionTable {
+  const requestedScoreColumn =
+    typeof options === 'string'
+      ? options.trim()
+      : typeof options?.scoreColumn === 'string'
+        ? options.scoreColumn.trim()
+        : '';
+
   const lines = rawText
     .split(/\r?\n/)
     .map((ln) => ln.trim())
     .filter((ln) => ln.length > 0);
 
   if (lines.length === 0) {
-    return { rows: [], hasPlddt: false, plmColumnName: 'plm_score', errors: [] };
+    return {
+      rows: [],
+      hasPlddt: false,
+      plmColumnName: 'plm_score',
+      candidateScoreColumns: [],
+      selectedScoreColumn: undefined,
+      errors: [],
+    };
   }
 
   const delim = lines[0].includes('\t') ? '\t' : ',';
@@ -44,6 +67,8 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
   let plmIdx = 1;
   let plddtIdx = -1;
   let plmColumnName = 'plm_score';
+  let candidateScoreColumns: string[] = [];
+  let selectedScoreColumn: string | undefined = undefined;
   let startRow = 0;
 
   if (expectedCols < 2) {
@@ -51,6 +76,8 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
       rows: [],
       hasPlddt: false,
       plmColumnName,
+      candidateScoreColumns: [],
+      selectedScoreColumn: undefined,
       errors: [`Row 1: expected at least 2 columns (mutant, AI score), found ${expectedCols}.`],
     };
   }
@@ -63,7 +90,46 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
   const firstLooksLikeMutant = firstCols.length >= 1 && mutantTokenRe.test(firstCols[0].trim());
   const firstHasNumeric = firstCols.some((c) => isNumericCell(c.trim()));
 
-  const normalizeHeader = (c: string) => c.trim().toLowerCase().replace(/[\s\-]+/g, '_');
+  const normalizeHeader = (c: string) =>
+    c
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+
+  // Split headers on both non-alphanumeric separators AND camelCase boundaries while keeping
+  // known single-word model names intact (e.g. ProteinMPNN -> ['proteinmpnn'],
+  // ProteinMPNNRank -> ['proteinmpnn', 'rank'], esm2Coverage -> ['esm2', 'coverage']).
+  const tokenizeHeader = (raw: string): string[] => {
+    const preserved = raw
+      .trim()
+      .replace(/proteinmpnn/gi, ' proteinmpnn ')
+      .replace(/alphamissense/gi, ' alphamissense ')
+      .replace(/evmutation/gi, ' evmutation ')
+      .replace(/trancepteve/gi, ' trancepteve ')
+      .replace(/saprot/gi, ' saprot ')
+      .replace(/prosst/gi, ' prosst ')
+      .replace(/venusrem/gi, ' venusrem ')
+      .replace(/vespag/gi, ' vespag ')
+      .replace(/plddt/gi, ' plddt ')
+      .replace(/pvalue/gi, ' pvalue ')
+      .replace(/qvalue/gi, ' qvalue ')
+      .replace(/dms_?score/gi, ' dms score ');
+    const camelSplit = preserved
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2');
+    return camelSplit
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+  };
+
+  const hasBigram = (tokens: string[], bigramSet: Set<string>): boolean => {
+    for (let i = 0; i + 1 < tokens.length; i++) {
+      if (bigramSet.has(`${tokens[i]}_${tokens[i + 1]}`)) return true;
+    }
+    return false;
+  };
 
   const MUTANT_HEADERS = new Set([
     'mutant',
@@ -80,12 +146,253 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     'mutation_name',
   ]);
 
+  // Experimental ground-truth / assay outcome columns MUST NEVER be treated as AI prediction scores.
+  const EXPERIMENTAL_OUTCOME_EXACT_HEADERS = new Set([
+    'dms_score',
+    'dms_score_bin',
+    'dms',
+    'dms_bin',
+    'dms_fitness',
+    'experimental',
+    'exp',
+    'exp_score',
+    'experimental_score',
+    'measured',
+    'measured_score',
+    'ground_truth',
+    'truth',
+    'true',
+    'true_score',
+    'label',
+    'labels',
+    'y_true',
+    'ytrue',
+    'outcome',
+    'outcomes',
+    'assay',
+    'assay_score',
+    'assay_fitness',
+    'phenotype',
+    'activity',
+    'stability',
+    'ddg',
+    'delta_delta_g',
+    'dg',
+    'tm',
+    'observed',
+    'observed_score',
+    'obs',
+    'target',
+    'targets',
+    'fitness_exp',
+    'exp_fitness',
+    'experimental_fitness',
+    'measured_fitness',
+    'observed_fitness',
+    'true_fitness',
+    'enrichment',
+    'enrichment_score',
+    'toxicity',
+    'viability',
+    'growth',
+    'expression',
+    'binding',
+    'solubility',
+    'functional_score',
+    'selection_score',
+    'clinical_significance',
+  ]);
+
+  const EXPERIMENTAL_OUTCOME_TOKENS = new Set([
+    'dms',
+    'experimental',
+    'exp',
+    'measured',
+    'truth',
+    'true',
+    'label',
+    'labels',
+    'outcome',
+    'outcomes',
+    'assay',
+    'phenotype',
+    'activity',
+    'stability',
+    'ddg',
+    'tm',
+    'observed',
+    'obs',
+    'target',
+    'targets',
+    'ytrue',
+    'enrichment',
+    'toxicity',
+    'viability',
+    'growth',
+    'expression',
+    'binding',
+    'solubility',
+    'clinical',
+  ]);
+
+  const EXPERIMENTAL_OUTCOME_BIGRAMS = new Set([
+    'dms_score',
+    'exp_score',
+    'assay_score',
+    'ground_truth',
+    'y_true',
+    'fitness_exp',
+    'exp_fitness',
+    'delta_g',
+  ]);
+
+  // Metadata / QC / identifier / uncertainty / non-prediction tokens that disqualify ANY header
+  // (including compound headers such as esm2_coverage, esmc_rank, esm2_std, esm2_pvalue, etc.).
+  const METADATA_TOKENS = new Set([
+    'coverage',
+    'cov',
+    'depth',
+    'read',
+    'reads',
+    'count',
+    'counts',
+    'id',
+    'ids',
+    'idx',
+    'index',
+    'indices',
+    'pos',
+    'position',
+    'positions',
+    'residue',
+    'residues',
+    'res',
+    'length',
+    'len',
+    'plddt',
+    'confidence',
+    'conf',
+    'pae',
+    'ptm',
+    'iptm',
+    'std',
+    'stdev',
+    'stddev',
+    'sd',
+    'se',
+    'sem',
+    'stderr',
+    'error',
+    'err',
+    'var',
+    'variance',
+    'pvalue',
+    'pval',
+    'fdr',
+    'qvalue',
+    'qval',
+    'rank',
+    'ranks',
+    'percentile',
+    'quantile',
+    'nmut',
+    'nummut',
+    'hamming',
+    'distance',
+    'dist',
+    'wt',
+    'wildtype',
+    'mut',
+    'mutant',
+    'mutants',
+    'mutation',
+    'mutations',
+    'variant',
+    'variants',
+    'seq',
+    'sequence',
+    'sequences',
+    'aa',
+    'uniprot',
+    'gene',
+    'protein',
+    'name',
+    'names',
+    'bin',
+    'bins',
+    'binary',
+    'class',
+    'classes',
+    'label',
+    'labels',
+    'split',
+    'splits',
+    'fold',
+    'folds',
+    'replicate',
+    'replicates',
+    'rep',
+    'reps',
+    'site',
+    'sites',
+    'chain',
+    'chains',
+    'offset',
+    'msa',
+    'neff',
+    'entropy',
+    'flag',
+    'status',
+    'note',
+    'notes',
+    'comment',
+    'comments',
+    'source',
+    'dataset',
+    'batch',
+    'group',
+    'cluster',
+    'tier',
+    'category',
+    'accession',
+    'entry',
+    'taxon',
+    'species',
+    'organism',
+    'rsa',
+    'sasa',
+    'bfactor',
+    'runtime',
+    'time',
+    'ms',
+    'sec',
+    'seconds',
+    'memory',
+    'version',
+    'checksum',
+    'hash',
+    'timestamp',
+  ]);
+
+  const METADATA_BIGRAMS = new Set([
+    'n_mut',
+    'num_mut',
+    'score_bin',
+    'p_value',
+    'p_val',
+    'q_value',
+    'q_val',
+    'wild_type',
+    'std_dev',
+    'std_err',
+    'b_factor',
+  ]);
+
   const AI_SCORE_EXACT_HEADERS = new Set([
     'ai',
     'ai_score',
     'score',
     'scores',
-    'dms_score',
     'fitness',
     'fitness_score',
     'llr',
@@ -103,6 +410,7 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     'pred',
     'pred_score',
     'predicted_score',
+    'predicted_fitness',
     'model_score',
     'model_pred',
     'model_prediction',
@@ -138,45 +446,103 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     'am_pathogenicity',
   ]);
 
+  // Matched on token boundary only (norm === p || norm.startsWith(p + '_')) so arbitrary
+  // glued tokens like "esm2coverage" or "event" never false-match.
   const AI_SCORE_PREFIXES = [
     'ai_score',
     'plm_score',
-    'dms_score',
     'model_score',
     'zero_shot',
     'log_likelihood',
     'delta_ll',
-    'esm1',
+    'delta_llr',
+    'esm',
+    'esm1b',
+    'esm1v',
     'esm2',
     'esmc',
-    'esm_',
+    'esm_if',
+    'esm_if1',
     'gemme',
     'prosst',
+    'vespa',
     'vespag',
     'venusrem',
     'tranception',
     'trancepteve',
     'saprot',
+    'sa_prot',
+    'poet',
     'alphamissense',
     'proteinmpnn',
+    'mpnn',
     'evmutation',
+    'eve',
   ];
 
-  const ACCEPTED_AI_HEADERS_HINT = 'ai_score, score, plm_score, dms_score, fitness, llr, esm2, esmc, gemme, prosst, vespag, venusrem, prediction';
+  const ACCEPTED_AI_HEADERS_HINT =
+    'ai_score, score, plm_score, llr, esm2, esmc, gemme, prosst, vespag, venusrem, prediction';
 
   const isMutantHeader = (norm: string) => MUTANT_HEADERS.has(norm);
-  const isPlddtHeader = (norm: string) =>
+
+  const isStrictPlddtHeader = (norm: string) =>
     norm === 'plddt' ||
     norm === 'af2' ||
     norm === 'alphafold' ||
-    norm.includes('plddt') ||
-    norm.includes('confidence') ||
+    norm === 'alphafold_confidence' ||
+    norm === 'af2_confidence' ||
+    norm === 'af2_plddt' ||
+    norm === 'alphafold_plddt' ||
+    norm === 'plddt_score' ||
+    norm === 'mean_plddt' ||
     norm.startsWith('af2_') ||
-    norm.endsWith('_af2');
-  const isAiScoreHeader = (norm: string) => {
+    norm.startsWith('alphafold_') ||
+    (norm.includes('plddt') && !AI_SCORE_PREFIXES.some((p) => norm.startsWith(`${p}_`)));
+
+  const isPlddtHeader = (norm: string) =>
+    isStrictPlddtHeader(norm) ||
+    norm === 'confidence' ||
+    norm === 'structural_confidence' ||
+    norm === 'structure_confidence';
+
+  const isExperimentalOutcomeHeader = (raw: string, norm: string): boolean => {
+    if (!norm) return false;
+    if (EXPERIMENTAL_OUTCOME_EXACT_HEADERS.has(norm)) return true;
+    const sepTokens = norm.split('_').filter(Boolean);
+    const camelTokens = tokenizeHeader(raw);
+    if (
+      sepTokens.some((tok) => EXPERIMENTAL_OUTCOME_TOKENS.has(tok)) ||
+      camelTokens.some((tok) => EXPERIMENTAL_OUTCOME_TOKENS.has(tok))
+    ) {
+      return true;
+    }
+    return (
+      hasBigram(sepTokens, EXPERIMENTAL_OUTCOME_BIGRAMS) ||
+      hasBigram(camelTokens, EXPERIMENTAL_OUTCOME_BIGRAMS)
+    );
+  };
+
+  const hasMetadataToken = (raw: string, norm: string): boolean => {
+    if (!norm) return false;
+    const sepTokens = norm.split('_').filter(Boolean);
+    const camelTokens = tokenizeHeader(raw);
+    if (
+      sepTokens.some((tok) => METADATA_TOKENS.has(tok)) ||
+      camelTokens.some((tok) => METADATA_TOKENS.has(tok))
+    ) {
+      return true;
+    }
+    return (
+      hasBigram(sepTokens, METADATA_BIGRAMS) || hasBigram(camelTokens, METADATA_BIGRAMS)
+    );
+  };
+
+  const isAiScoreHeader = (raw: string, norm: string): boolean => {
     if (!norm || isMutantHeader(norm) || isPlddtHeader(norm)) return false;
+    if (isExperimentalOutcomeHeader(raw, norm)) return false;
+    if (hasMetadataToken(raw, norm)) return false;
     if (AI_SCORE_EXACT_HEADERS.has(norm)) return true;
-    return AI_SCORE_PREFIXES.some((prefix) => norm.startsWith(prefix));
+    return AI_SCORE_PREFIXES.some((prefix) => norm === prefix || norm.startsWith(`${prefix}_`));
   };
 
   let isHeadered = false;
@@ -185,58 +551,113 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     startRow = 1;
     const normalized = firstCols.map(normalizeHeader);
 
-    const plddtCand = normalized.findIndex((c) => isPlddtHeader(c));
+    // Prefer strict pLDDT / AlphaFold headers before generic "confidence"
+    let plddtCand = normalized.findIndex((c) => isStrictPlddtHeader(c));
+    if (plddtCand < 0) {
+      plddtCand = normalized.findIndex((c) => isPlddtHeader(c));
+    }
     if (plddtCand >= 0) plddtIdx = plddtCand;
 
     const mCand = normalized.findIndex((c, i) => i !== plddtIdx && isMutantHeader(c));
-    const plmCand = normalized.findIndex(
-      (c, i) => i !== mCand && i !== plddtIdx && isAiScoreHeader(c),
-    );
 
-    const unrecognized = firstCols.filter(
-      (_, i) => i !== mCand && i !== plmCand && i !== plddtIdx && firstCols[i].trim() !== '',
-    );
+    const aiCandIndices: number[] = [];
+    for (let i = 0; i < firstCols.length; i++) {
+      if (i === mCand || i === plddtIdx) continue;
+      if (isAiScoreHeader(firstCols[i], normalized[i])) {
+        aiCandIndices.push(i);
+      }
+    }
+    candidateScoreColumns = aiCandIndices.map((i) => firstCols[i]);
 
-    if (mCand < 0 && plmCand < 0) {
-      const unrecNote =
-        unrecognized.length > 0
-          ? ` Unrecognized column(s): ${unrecognized.map((u) => `"${u}"`).join(', ')}.`
+    const excludedOutcomeCols: string[] = [];
+    const excludedMetaCols: string[] = [];
+    const unrecognizedCols: string[] = [];
+    for (let i = 0; i < firstCols.length; i++) {
+      if (i === mCand || i === plddtIdx || aiCandIndices.includes(i)) continue;
+      const rawCol = firstCols[i].trim();
+      if (!rawCol) continue;
+      if (isExperimentalOutcomeHeader(rawCol, normalized[i])) {
+        excludedOutcomeCols.push(rawCol);
+      } else if (hasMetadataToken(rawCol, normalized[i])) {
+        excludedMetaCols.push(rawCol);
+      } else {
+        unrecognizedCols.push(rawCol);
+      }
+    }
+    const allOtherCols = [...excludedOutcomeCols, ...excludedMetaCols, ...unrecognizedCols];
+
+    if (mCand < 0 && aiCandIndices.length === 0) {
+      const note =
+        allOtherCols.length > 0
+          ? ` Non-qualifying/unrecognized column(s): ${allOtherCols.map((u) => `"${u}"`).join(', ')}.`
           : '';
       return {
         rows: [],
         hasPlddt: false,
         plmColumnName,
+        candidateScoreColumns: [],
+        selectedScoreColumn: undefined,
         errors: [
-          `Header is missing a recognized mutation column (e.g. "mutant", "mutation", "variant") and a distinct numeric AI score column (accepted headers: ${ACCEPTED_AI_HEADERS_HINT}).${unrecNote}`,
+          `Header is missing a recognized mutation column (e.g. "mutant", "mutation", "variant") and a distinct numeric AI score column (accepted headers: ${ACCEPTED_AI_HEADERS_HINT}).${note}`,
         ],
       };
     }
 
     if (mCand < 0) {
-      const unrecNote =
-        unrecognized.length > 0
-          ? ` Unrecognized column(s): ${unrecognized.map((u) => `"${u}"`).join(', ')} cannot be assumed to be mutation labels.`
+      const note =
+        allOtherCols.length > 0
+          ? ` Column(s) ${allOtherCols.map((u) => `"${u}"`).join(', ')} cannot be assumed to be mutation labels.`
           : '';
       return {
         rows: [],
         hasPlddt: false,
         plmColumnName,
+        candidateScoreColumns,
+        selectedScoreColumn: undefined,
         errors: [
-          `Header is missing a recognized mutation column (expected e.g. "mutant", "mutation", or "variant").${unrecNote}`,
+          `Header is missing a recognized mutation column (expected e.g. "mutant", "mutation", or "variant").${note}`,
         ],
       };
     }
 
     mutIdx = mCand;
 
-    if (plmCand < 0) {
-      if (unrecognized.length > 0) {
+    if (aiCandIndices.length === 0) {
+      if (excludedOutcomeCols.length > 0 || excludedMetaCols.length > 0) {
+        const parts: string[] = [];
+        if (excludedOutcomeCols.length > 0) {
+          parts.push(
+            `experimental outcome/label column(s) ${excludedOutcomeCols.map((u) => `"${u}"`).join(', ')}`,
+          );
+        }
+        if (excludedMetaCols.length > 0) {
+          parts.push(
+            `metadata/non-prediction column(s) ${excludedMetaCols.map((u) => `"${u}"`).join(', ')}`,
+          );
+        }
+        if (unrecognizedCols.length > 0) {
+          parts.push(`unrecognized column(s) ${unrecognizedCols.map((u) => `"${u}"`).join(', ')}`);
+        }
         return {
           rows: [],
           hasPlddt: false,
           plmColumnName,
+          candidateScoreColumns: [],
+          selectedScoreColumn: undefined,
           errors: [
-            `Header has no recognized AI score column — unrecognized column(s) ${unrecognized.map((u) => `"${u}"`).join(', ')} will not be interpreted as AI scores. Rename your AI score column to a recognized header (e.g. ${ACCEPTED_AI_HEADERS_HINT}).`,
+            `No qualifying AI prediction column found — ${parts.join(' and ')} cannot be used as AI predictions. Provide or rename a model prediction column (e.g. ${ACCEPTED_AI_HEADERS_HINT}).`,
+          ],
+        };
+      }
+      if (unrecognizedCols.length > 0) {
+        return {
+          rows: [],
+          hasPlddt: false,
+          plmColumnName,
+          candidateScoreColumns: [],
+          selectedScoreColumn: undefined,
+          errors: [
+            `Header has no recognized AI score column — unrecognized column(s) ${unrecognizedCols.map((u) => `"${u}"`).join(', ')} will not be interpreted as AI scores. Rename your AI score column to a recognized header (e.g. ${ACCEPTED_AI_HEADERS_HINT}).`,
           ],
         };
       }
@@ -244,20 +665,73 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
         rows: [],
         hasPlddt: false,
         plmColumnName,
+        candidateScoreColumns: [],
+        selectedScoreColumn: undefined,
         errors: [
           `Header is missing a distinct numeric AI score column separate from mutant and pLDDT/confidence columns (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt"; accepted AI score headers: ${ACCEPTED_AI_HEADERS_HINT}).`,
         ],
       };
     }
 
-    plmIdx = plmCand;
-    plmColumnName = firstCols[plmCand];
+    // Require explicit column selection when >= 2 qualifying AI score columns exist.
+    if (aiCandIndices.length >= 2 && !requestedScoreColumn) {
+      return {
+        rows: [],
+        hasPlddt: false,
+        plmColumnName,
+        candidateScoreColumns,
+        selectedScoreColumn: undefined,
+        errors: [
+          `Multiple AI prediction columns detected (${candidateScoreColumns.map((c) => `"${c}"`).join(', ')}). Select one AI score column to run fusion.`,
+        ],
+      };
+    }
+
+    let chosenIdx = aiCandIndices[0];
+    if (requestedScoreColumn) {
+      let matches = aiCandIndices.filter((i) => firstCols[i] === requestedScoreColumn);
+      if (matches.length === 0) {
+        const reqLower = requestedScoreColumn.toLowerCase();
+        matches = aiCandIndices.filter((i) => firstCols[i].toLowerCase() === reqLower);
+      }
+      if (matches.length === 0) {
+        return {
+          rows: [],
+          hasPlddt: false,
+          plmColumnName,
+          candidateScoreColumns,
+          selectedScoreColumn: undefined,
+          errors: [
+            `Selected AI score column "${requestedScoreColumn}" is not a qualifying AI prediction column in this table (available: ${candidateScoreColumns.map((c) => `"${c}"`).join(', ')}).`,
+          ],
+        };
+      }
+      if (matches.length > 1) {
+        return {
+          rows: [],
+          hasPlddt: false,
+          plmColumnName,
+          candidateScoreColumns,
+          selectedScoreColumn: undefined,
+          errors: [
+            `Duplicate AI prediction column name "${requestedScoreColumn}" is ambiguous. Give each AI prediction column a unique header.`,
+          ],
+        };
+      }
+      chosenIdx = matches[0];
+    }
+
+    plmIdx = chosenIdx;
+    plmColumnName = firstCols[chosenIdx];
+    selectedScoreColumn = firstCols[chosenIdx];
   } else {
     if (expectedCols > 3) {
       return {
         rows: [],
         hasPlddt: false,
         plmColumnName,
+        candidateScoreColumns: [],
+        selectedScoreColumn: undefined,
         errors: [
           `Row 1: headerless tables support only 2 columns (mutant, ai_score) or 3 columns (mutant, ai_score, plddt), found ${expectedCols}. Add a header row so ThermoIDP can identify each column.`,
         ],
@@ -279,7 +753,14 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     }
   }
   if (widthErrors.length > 0) {
-    return { rows: [], hasPlddt: false, plmColumnName, errors: widthErrors };
+    return {
+      rows: [],
+      hasPlddt: false,
+      plmColumnName,
+      candidateScoreColumns,
+      selectedScoreColumn,
+      errors: widthErrors,
+    };
   }
 
   const rows: ParsedFusionRow[] = [];
@@ -343,7 +824,14 @@ export function parseFusionTable(rawText: string): ParsedFusionTable {
     rows.push({ mutant, plmScore: plmVal, plddt });
   }
 
-  return { rows, hasPlddt: sawAnyPlddt, plmColumnName, errors };
+  return {
+    rows,
+    hasPlddt: sawAnyPlddt,
+    plmColumnName,
+    candidateScoreColumns,
+    selectedScoreColumn,
+    errors,
+  };
 }
 
 export interface PlainEffectLabel {
