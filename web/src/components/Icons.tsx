@@ -189,7 +189,7 @@ export function HeroLithographDesktop() {
         01 · HEALTHY PROTEIN
       </text>
       <text x="16" y="40" fill="#14181F" fontSize="12.5" fontWeight="600" fontFamily="Instrument Sans, sans-serif">
-        Flexible monomers stay dissolved
+        Flexible strands stay dissolved
       </text>
 
       {/* Shifting dynamic-ensemble ghost conformations */}
@@ -287,7 +287,7 @@ export function HeroLithographDesktop() {
         Negative charges push strands apart
       </text>
       <text x="16" y="227" fill="#7A8494" fontSize="9.5" fontFamily="Instrument Sans, sans-serif">
-        Dashed lines show shifting flexible shapes
+        Dashed lines show shifting shapes
       </text>
 
       {/* Center Mutation Transition */}
@@ -416,7 +416,7 @@ export function HeroLithographDesktop() {
         Losing charge locks cores (<tspan fill="#A63923" fontWeight="600">ΔF +2.56 kcal/mol</tspan>)
       </text>
       <text x="368" y="227" fill="#7A8494" fontSize="9.5" fontFamily="Instrument Sans, sans-serif">
-        Vertical H-bonds stabilize growing fibril
+        Vertical bonds lock the growing clump
       </text>
     </svg>
   );

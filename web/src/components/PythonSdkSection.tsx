@@ -62,7 +62,7 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
   const mutListPy = `[${sampleMuts.map((m) => `"${m}"`).join(', ')}]`;
   const seqExpr = presetId
     ? `PRESETS["${presetId}"].sequence`
-    : `"${sequence.slice(0, 36)}${sequence.length > 36 ? '...' : ''}"`;
+    : `"${sequence.slice(0, 32)}${sequence.length > 32 ? '...' : ''}"`;
   const offsetArg = offset !== 1 ? `, offset=${offset}` : '';
 
   const rawCode: Record<SdkTab, string> = {
@@ -70,24 +70,27 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
       `from thermoidp import ${presetId ? 'PRESETS, ' : ''}score_mutations, fuse_af2_gated`,
       ``,
       `# 1. Score mutations from basic chemistry`,
-      `results = score_mutations(${seqExpr}, ${mutListPy}${offsetArg})`,
+      `seq = ${seqExpr}`,
+      `res = score_mutations(seq, ${mutListPy}${offsetArg})`,
       ``,
-      `# 2. Combine with any AI model — 0% physics weight at pLDDT >= 75 (z-scored base)`,
-      `fused = fuse_af2_gated(venusrem_scores, [r.score for r in results], af2_plddt)`,
+      `# 2. Blend with AI (0% physics weight at pLDDT >= 75)`,
+      `thermo = [r.score for r in res]`,
+      `fused = fuse_af2_gated(venusrem_scores, thermo, af2_plddt)`,
     ].join('\n'),
     score: [
       `from thermoidp import ${presetId ? 'PRESETS, ' : ''}score_mutations`,
       ``,
-      `# Zero learned parameters · exact match with browser scorer`,
-      `results = score_mutations(${seqExpr}, ${mutListPy}${offsetArg})`,
-      `for r in results:`,
-      `    print(f"{r.mutant:6s}  dF={r.score:+.3f}  beta={r.d_phi_mix_beta:+.3f}  alpha={r.d_phi_amph_alpha:+.3f}")`,
+      `# Zero trained weights · exact match with browser scorer`,
+      `seq = ${seqExpr}`,
+      `res = score_mutations(seq, ${mutListPy}${offsetArg})`,
+      `for r in res:`,
+      `    print(f"{r.mutant:6s}  dF={r.score:+.3f}  beta={r.d_phi_mix_beta:+.3f}")`,
     ].join('\n'),
     cli: [
-      `# Run immediately with uvx (zero install) or pip-installed CLI`,
+      `# Run right away with uvx (no install needed)`,
       `uvx thermoidp score ${presetId ? `--preset ${presetId}` : '--fasta protein.fa'} ${sampleMuts.join(' ')}`,
       ``,
-      `# Combine a CSV of AI model scores with AlphaFold gating`,
+      `# Combine a CSV of AI scores with AlphaFold gating`,
       `thermoidp fuse variants.csv ${presetId ? `--preset ${presetId}` : '--fasta protein.fa'} \\`,
       `    --plm-col VenusREM --plddt-col plddt -o fused.csv`,
     ].join('\n'),
@@ -104,13 +107,13 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
       <div className="container">
         <div className="sdk-grid">
           <div>
-            <h2 className="section-title">Use in three lines of Python</h2>
+            <h2 className="section-title">Run it in three lines of Python</h2>
             <p className="sdk-copy">
-              Pure Python 3.9+ with no required dependencies. Exact match with this page, plus a CLI for scoring CSV
-              files.
+              Pure Python 3.9+ with zero extra libraries needed. Matches this page to 12 decimal places, and includes a
+              command-line tool for CSV files.
             </p>
 
-            {/* Rev-5 Single-Row Dark Terminal Window with Segmented [ uv | uvx | pip ] Switcher */}
+            {/* Single-Row Dark Terminal Window with Segmented [ uv | uvx | pip ] Switcher */}
             <div className="terminal-box">
               <div className="terminal-chrome">
                 <div className="terminal-chrome-left">
@@ -209,15 +212,16 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   {'\n\n'}
                   <span className="tok-com"># 1. Score mutations from basic chemistry</span>
                   {'\n'}
-                  results = score_mutations(
+                  seq ={' '}
                   {presetId ? (
                     <>
                       PRESETS[<span className="tok-str">&quot;{presetId}&quot;</span>].sequence
                     </>
                   ) : (
-                    <span className="tok-str">&quot;{sequence.slice(0, 36)}...&quot;</span>
+                    <span className="tok-str">&quot;{sequence.slice(0, 32)}...&quot;</span>
                   )}
-                  , [
+                  {'\n'}
+                  res = score_mutations(seq, [
                   {sampleMuts.map((m, i) => (
                     <span key={m}>
                       <span className="tok-str">&quot;{m}&quot;</span>
@@ -226,12 +230,11 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   ))}
                   ]{offsetArg})
                   {'\n\n'}
-                  <span className="tok-com">
-                    # 2. Combine with any AI model — 0% physics weight at pLDDT &gt;= 75 (z-scored base)
-                  </span>
+                  <span className="tok-com"># 2. Blend with AI (0% physics weight at pLDDT &gt;= 75)</span>
                   {'\n'}
-                  fused = fuse_af2_gated(venusrem_scores, [r.score <span className="tok-kw">for</span> r{' '}
-                  <span className="tok-kw">in</span> results], af2_plddt)
+                  thermo = [r.score <span className="tok-kw">for</span> r <span className="tok-kw">in</span> res]
+                  {'\n'}
+                  fused = fuse_af2_gated(venusrem_scores, thermo, af2_plddt)
                 </code>
               )}
 
@@ -240,17 +243,18 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   <span className="tok-kw">from</span> thermoidp <span className="tok-kw">import</span>{' '}
                   {presetId ? 'PRESETS, ' : ''}score_mutations
                   {'\n\n'}
-                  <span className="tok-com"># Zero learned parameters · exact match with browser scorer</span>
+                  <span className="tok-com"># Zero trained weights · exact match with browser scorer</span>
                   {'\n'}
-                  results = score_mutations(
+                  seq ={' '}
                   {presetId ? (
                     <>
                       PRESETS[<span className="tok-str">&quot;{presetId}&quot;</span>].sequence
                     </>
                   ) : (
-                    <span className="tok-str">&quot;{sequence.slice(0, 36)}...&quot;</span>
+                    <span className="tok-str">&quot;{sequence.slice(0, 32)}...&quot;</span>
                   )}
-                  , [
+                  {'\n'}
+                  res = score_mutations(seq, [
                   {sampleMuts.map((m, i) => (
                     <span key={m}>
                       <span className="tok-str">&quot;{m}&quot;</span>
@@ -259,11 +263,10 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
                   ))}
                   ]{offsetArg})
                   {'\n'}
-                  <span className="tok-kw">for</span> r <span className="tok-kw">in</span> results:{'\n'}
+                  <span className="tok-kw">for</span> r <span className="tok-kw">in</span> res:{'\n'}
                   {'    '}print(
                   <span className="tok-str">
-                    f&quot;{'{r.mutant:6s}'}  dF={'{r.score:+.3f}'}  beta={'{r.d_phi_mix_beta:+.3f}'}  alpha=
-                    {'{r.d_phi_amph_alpha:+.3f}'}&quot;
+                    f&quot;{'{r.mutant:6s}'}  dF={'{r.score:+.3f}'}  beta={'{r.d_phi_mix_beta:+.3f}'}&quot;
                   </span>
                   )
                 </code>
@@ -271,12 +274,12 @@ export function PythonSdkSection({ presetId, sequence, mutations, offset }: Pyth
 
               {activeTab === 'cli' && (
                 <code>
-                  <span className="tok-com"># Run immediately with uvx (zero install) or pip-installed CLI</span>
+                  <span className="tok-com"># Run right away with uvx (no install needed)</span>
                   {'\n'}
                   uvx thermoidp score {presetId ? `--preset ${presetId}` : '--fasta protein.fa'}{' '}
                   {sampleMuts.join(' ')}
                   {'\n\n'}
-                  <span className="tok-com"># Combine a CSV of AI model scores with AlphaFold gating</span>
+                  <span className="tok-com"># Combine a CSV of AI scores with AlphaFold gating</span>
                   {'\n'}
                   thermoidp fuse variants.csv {presetId ? `--preset ${presetId}` : '--fasta protein.fa'} \{'\n'}
                   {'    '}--plm-col VenusREM --plddt-col plddt -o fused.csv

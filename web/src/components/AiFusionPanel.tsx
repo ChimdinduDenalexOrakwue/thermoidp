@@ -425,12 +425,12 @@ export function AiFusionPanel({
 
   return (
     <div className="fusion-panel">
-      <h2 className="fusion-state-title">Boost AI predictions where model confidence is low</h2>
+      <h2 className="fusion-state-title">Boost AI models where confidence is low</h2>
 
       <div className="fusion-grid">
         <div className="plate">
           <div className="fusion-card-top">
-            <span className="plate-title">1. Paste or drop AI model scores</span>
+            <span className="plate-title">1. Paste or upload AI scores</span>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="fusion-demo-btn" onClick={() => onChangeCsv(demoCsv)}>
                 Load sample data
@@ -519,12 +519,12 @@ export function AiFusionPanel({
                   checked={fusionMode === 'af2_gated'}
                   onChange={() => onChangeFusionMode('af2_gated')}
                 />
-                <span>Only adjust low-pLDDT sites</span>
+                <span>Only adjust low-confidence sites</span>
               </label>
               <InfoTooltip
                 ariaLabel="Explain AlphaFold confidence gating"
                 align="left"
-                content="Applied only where AlphaFold2 model confidence (pLDDT) < 75 via w = clip((75 − pLDDT)/25, 0, 1). High-confidence sites (pLDDT ≥ 75) get 0% physics weight while preserving within-assay z-score standardization of base AI scores."
+                content="Adds chemistry only where AlphaFold2 confidence (pLDDT) is under 75, using w = clip((75 − pLDDT)/25, 0, 1). High-confidence sites (≥ 75) get 0% physics weight while keeping within-assay z-scored AI scores."
               />
             </div>
             <div className="fusion-option-row">
@@ -540,7 +540,7 @@ export function AiFusionPanel({
               <InfoTooltip
                 ariaLabel="Explain ungated sequence-only blend"
                 align="left"
-                content="Adds +20% chemistry weight across all positions using z-scored predictions: z(AI) + 0.2·z(ThermoIDP). Works without AlphaFold confidence scores."
+                content="Adds 20% chemistry weight at every site using z-scored values: z(AI) + 0.2·z(ThermoIDP). Works even without AlphaFold confidence scores."
               />
             </div>
           </div>
@@ -560,11 +560,11 @@ export function AiFusionPanel({
         <div className="plate gating-plate">
           <div className="fusion-card-top">
             <span className="plate-title plate-title-with-tip">
-              2. How automatic gating decides
+              2. How the confidence gate works
               <InfoTooltip
                 ariaLabel="Explain automatic gating curve"
                 align="left"
-                content="pLDDT is AlphaFold2 per-residue model confidence (0–100). Low confidence (< 50, often disordered) receives full chemistry weight, tapering to 0% at pLDDT ≥ 75 so high-confidence sites keep 0% physics perturbation (z-scored base AI scores only)."
+                content="pLDDT is AlphaFold2's 0–100 confidence score at each site. Low scores (< 50, often loose strands) get 100% chemistry weight. Scores from 50 to 75 fade smoothly down to 0%, leaving high-confidence sites (≥ 75) at 0% physics weight (z-scored AI only)."
               />
             </span>
           </div>
@@ -574,21 +574,28 @@ export function AiFusionPanel({
         </div>
       </div>
 
+      {(!computed.fusion || computed.scored.length === 0) && computed.errors.length === 0 && (
+        <div className="empty-state-box">
+          Paste or upload a CSV of AI mutation scores above, or click <strong>Load sample data</strong> to preview how
+          confidence gating works.
+        </div>
+      )}
+
       {computed.fusion && computed.plmScores && computed.plddtScores && computed.scored.length > 0 && (
         <div>
           {fusionMode === 'af2_gated' && computed.fallbackKind !== null && (
             <div className="polarity-banner" style={{ marginBottom: 10 }}>
               {computed.fallbackKind === 'preset_mean' && af2MeanPlddt !== null ? (
                 <>
-                  <strong>Fallback confidence active:</strong> no per-site pLDDT column was supplied, so gating uses the{' '}
-                  {shortLabel} preset mean (<span className="mono">{af2MeanPlddt.toFixed(1)}</span>, fallback), not
-                  per-mutant AlphaFold2 confidence.
+                  <strong>Using fallback confidence:</strong> Your table has no pLDDT column, so gating uses the{' '}
+                  {shortLabel} average (<span className="mono">{af2MeanPlddt.toFixed(1)}</span>) instead of per-site
+                  AlphaFold2 scores.
                 </>
               ) : (
                 <>
-                  <strong>Fallback confidence active:</strong> no pLDDT column was supplied, so gating uses the
-                  conservative default fallback (<span className="mono">85.0</span>, not AlphaFold2), setting chemistry
-                  weight to <span className="mono">0%</span> while keeping within-assay z-score standardization.
+                  <strong>Using fallback confidence:</strong> Your table has no pLDDT column, so gating uses a safe
+                  default (<span className="mono">85.0</span>, not AlphaFold2). That sets chemistry weight to{' '}
+                  <span className="mono">0%</span> while keeping z-scored AI values.
                 </>
               )}
             </div>
@@ -607,16 +614,16 @@ export function AiFusionPanel({
                   {' '}· confidence <strong className="mono">{computed.parsed.selectedConfidenceColumn}</strong>
                 </>
               ) : null}{' '}
-              · sign alignment with AI scores <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
+              · sign match <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
               <strong className="mono">{computed.fusion.n_untouched_variants}</strong> high-pLDDT sites (≥75) at 0%
-              physics weight (z-scored AI)
+              physics weight
             </span>
             <button type="button" className="secondary-btn" onClick={handleDownloadFused}>
               Download combined CSV ↓
             </button>
           </div>
 
-          <div className="results-table-wrap">
+          <div className="results-table-wrap fusion-results-table-wrap">
             <table className="results-table">
               <thead>
                 <tr>
@@ -688,6 +695,47 @@ export function AiFusionPanel({
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Stacked Fusion Cards (visible < 640px) */}
+          <div className="mobile-fusion-list">
+            {computed.scored.map((r, i) => {
+              const gate = computed.fusion!.gate_weights[i];
+              const fusedVal = computed.fusion!.scores[i];
+              const plddtVal = computed.plddtScores![i];
+              const plddtSource = computed.plddtSources![i];
+              let confShort = 'unused';
+              if (fusionMode === 'af2_gated') {
+                if (plddtSource === 'input' && plddtVal !== null) {
+                  confShort = `pLDDT ${plddtVal.toFixed(1)}`;
+                } else if (plddtSource === 'preset_mean' && plddtVal !== null) {
+                  confShort = `pLDDT ${plddtVal.toFixed(1)} (fallback)`;
+                } else {
+                  confShort = 'pLDDT 85.0 (fallback)';
+                }
+              }
+              return (
+                <div key={`m-${r.mutant}-${i}`} className="mobile-result-card">
+                  <div className="mobile-result-top">
+                    <span className="mut-code">{r.mutant}</span>
+                    <span
+                      className={`score-val ${fusedVal > 0.0005 ? 'pos' : fusedVal < -0.0005 ? 'neg' : 'zero'}`}
+                    >
+                      z {formatSigned(fusedVal, 3)}
+                    </span>
+                  </div>
+                  <div className="mobile-fusion-stats mono">
+                    <span>AI {formatSigned(computed.plmScores![i], 2)}</span>
+                    <span style={{ color: r.score >= 0 ? '#A63923' : '#2457C5' }}>
+                      Chem {formatSigned(r.score, 2)}
+                    </span>
+                    <span style={{ color: gate > 0 ? '#16735B' : '#646E7D' }}>
+                      {confShort} · {Math.round(gate * 100)}% wt
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -103,7 +103,7 @@ export function FullScanHeatmap({
           <InfoTooltip
             ariaLabel="Explain full mutational scan heatmap"
             align="left"
-            content={`Scores all 19 × L single-letter substitutions directly in your browser (${scan.list.length.toLocaleString()} variants for ${proteinName}). Each column is a position along the protein, each row tries a replacement letter, and dots mark the original wild-type sequence. Click any square to inspect.`}
+            content={`Scores every single-letter swap right in your browser (${scan.list.length.toLocaleString()} mutations for ${proteinName}). Each column is one site along the protein, each row tries a new letter, and dots mark the original letters. Click any square to inspect it.`}
           />
         </h2>
 
@@ -120,6 +120,11 @@ export function FullScanHeatmap({
       </div>
 
       <div className="plate">
+        {L > 50 && (
+          <div className="heatmap-scroll-hint">
+            Scroll sideways to inspect all {L} positions →
+          </div>
+        )}
         <div className="heatmap-scroll">
           <svg
             width={L <= 50 ? '100%' : svgW}

@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { InfoIcon } from './Icons.tsx';
 
 interface InfoTooltipProps {
@@ -20,42 +21,69 @@ export function InfoTooltip({
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLSpanElement | null>(null);
   const tipId = useId();
 
   const open = hovered || focused || pinned;
 
+  const positionPopover = useCallback(() => {
+    const trig = triggerRef.current;
+    const pop = popoverRef.current;
+    if (!trig || !pop) return;
+
+    const tr = trig.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 12;
+    const gap = 8;
+
+    let left = tr.left;
+    if (align === 'right') {
+      left = tr.right - pr.width;
+    } else if (align === 'center') {
+      left = tr.left + tr.width / 2 - pr.width / 2;
+    }
+    if (left + pr.width > vw - pad) {
+      left = vw - pad - pr.width;
+    }
+    if (left < pad) {
+      left = pad;
+    }
+
+    let top = tr.bottom + gap;
+    if (top + pr.height > vh - pad && tr.top - gap - pr.height >= pad) {
+      top = tr.top - gap - pr.height;
+    }
+    if (top < pad) {
+      top = pad;
+    }
+
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }, [align]);
+
   useLayoutEffect(() => {
     if (!open) return;
-    const clampToViewport = () => {
-      const el = popoverRef.current;
-      if (!el) return;
-      const baseTransform = align === 'center' ? 'translateX(-50%)' : 'translateX(0px)';
-      el.style.transform = baseTransform;
-      const rect = el.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const pad = 12;
-      let dx = 0;
-      if (rect.right > vw - pad) {
-        dx = vw - pad - rect.right;
-      }
-      if (rect.left + dx < pad) {
-        dx = pad - rect.left;
-      }
-      if (dx !== 0) {
-        el.style.transform =
-          align === 'center' ? `translateX(calc(-50% + ${dx}px))` : `translateX(${dx}px)`;
-      }
+    positionPopover();
+    window.addEventListener('resize', positionPopover);
+    window.addEventListener('scroll', positionPopover, true);
+    return () => {
+      window.removeEventListener('resize', positionPopover);
+      window.removeEventListener('scroll', positionPopover, true);
     };
-    clampToViewport();
-    window.addEventListener('resize', clampToViewport);
-    return () => window.removeEventListener('resize', clampToViewport);
-  }, [open, align]);
+  }, [open, positionPopover]);
 
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        wrapRef.current &&
+        !wrapRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
+      ) {
         setPinned(false);
         setHovered(false);
         setFocused(false);
@@ -76,6 +104,24 @@ export function InfoTooltip({
     };
   }, [open]);
 
+  const popoverNode =
+    open && typeof document !== 'undefined'
+      ? createPortal(
+          <span
+            ref={popoverRef}
+            id={tipId}
+            className="info-popover info-popover-portal"
+            role="tooltip"
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+          >
+            {title && <strong className="info-popover-title">{title}</strong>}
+            {content}
+          </span>,
+          document.body,
+        )
+      : null;
+
   return (
     <span
       ref={wrapRef}
@@ -90,6 +136,7 @@ export function InfoTooltip({
       }}
     >
       <button
+        ref={triggerRef}
         type="button"
         className={triggerText ? 'info-trigger info-trigger-with-text' : 'info-trigger'}
         aria-label={ariaLabel}
@@ -103,12 +150,7 @@ export function InfoTooltip({
         {triggerText && <span>{triggerText}</span>}
         <InfoIcon />
       </button>
-      {open && (
-        <span ref={popoverRef} id={tipId} className={`info-popover ${align}`} role="tooltip">
-          {title && <strong className="info-popover-title">{title}</strong>}
-          {content}
-        </span>
-      )}
+      {popoverNode}
     </span>
   );
 }

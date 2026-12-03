@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AA20,
   parseMutantString,
@@ -6,6 +6,7 @@ import {
   type WTMacrostateSummary,
 } from '../engine/thermoidp.ts';
 import type { RegionAnnotation } from '../engine/presets.ts';
+import { InfoTooltip } from './InfoTooltip.tsx';
 
 interface SequenceHotspotPlateProps {
   proteinName: string;
@@ -34,6 +35,18 @@ export function SequenceHotspotPlate({
 }: SequenceHotspotPlateProps) {
   const [showSequence, setShowSequence] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [isNarrow, setIsNarrow] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    setIsNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const L = sequence.length;
   const negGMix = wtSummary.residue_neg_g_mix;
@@ -58,14 +71,14 @@ export function SequenceHotspotPlate({
   // Sort pins left-to-right and stagger stem direction to prevent label collisions
   const sortedPins = Array.from(posPinMap.entries())
     .sort((a, b) => a[0] - b[0])
-    .slice(0, 10);
+    .slice(0, isNarrow ? 5 : 10);
 
-  const W = 1200;
-  const H = 136;
-  const padL = 22;
-  const padR = 22;
-  const padTop = 26;
-  const padBot = 26;
+  const W = isNarrow ? 440 : 1200;
+  const H = isNarrow ? 142 : 140;
+  const padL = isNarrow ? 14 : 22;
+  const padR = isNarrow ? 14 : 22;
+  const padTop = isNarrow ? 28 : 26;
+  const padBot = isNarrow ? 26 : 26;
   const plotW = W - padL - padR;
   const plotH = H - padTop - padBot;
 
@@ -76,7 +89,7 @@ export function SequenceHotspotPlate({
     if (negGMix[i] > maxVal) maxVal = negGMix[i];
   }
   const absRange = Math.max(Math.abs(minVal), Math.abs(maxVal), 0.35);
-  const yMin = -absRange * 1.15;
+  const yMin = -absRange * (isNarrow ? 1.55 : 1.15);
   const yMax = absRange * 1.25;
   const xAt = (i: number) => (L <= 1 ? W / 2 : padL + (i / (L - 1)) * plotW);
   const yAt = (v: number) => padTop + ((yMax - v) / (yMax - yMin)) * plotH;
@@ -103,15 +116,20 @@ export function SequenceHotspotPlate({
     <div className="plate hotspot-plate">
       <div className="plate-header">
         <div className="plate-title-group">
-          <h3 className="plate-title">
-            <span className="desktop-only-inline">Clumping landscape of {proteinName}</span>
-            <span className="mobile-only-inline">Clumping hotspots ({shortLabel})</span>
+          <h3 className="plate-title plate-title-with-tip">
+            <span className="desktop-only-inline">Clumping map of {proteinName}</span>
+            <span className="mobile-only-inline">Clumping map ({shortLabel})</span>
+            <InfoTooltip
+              ariaLabel="Explain clumping map"
+              align="left"
+              content="Shows which parts of the protein are water-friendly (below the dashed line) and which parts are sticky (above it). Shaded peaks mark the sticky core where strands tend to lock together."
+            />
           </h3>
           <span className="plate-meta">
-            {L} building blocks
+            {L} amino acids
             <span className="desktop-only-inline">
               {af2MeanPlddt !== null && af2MeanPlddt < 75
-                ? ' · naturally flexible (no fixed 3D fold)'
+                ? ' · naturally loose (no fixed 3D shape)'
                 : af2MeanPlddt !== null
                   ? ` · AlphaFold confidence ${af2MeanPlddt.toFixed(1)}`
                   : ' · custom sequence'}
@@ -228,10 +246,22 @@ export function SequenceHotspotPlate({
           <line x1={padL} y1={zeroY} x2={W - padR} y2={zeroY} stroke="#C7C4B8" strokeWidth="1" strokeDasharray="3 3" />
 
           {/* Direction labels on left of baseline */}
-          <text x={padL + 4} y={zeroY - 7} fill="#646E7D" fontSize="11" fontFamily="Instrument Sans, sans-serif">
+          <text
+            x={padL + 4}
+            y={isNarrow ? padTop - 10 : zeroY - 7}
+            fill="#646E7D"
+            fontSize={isNarrow ? '10' : '11'}
+            fontFamily="Instrument Sans, sans-serif"
+          >
             More sticky ↑
           </text>
-          <text x={padL + 4} y={zeroY + 15} fill="#646E7D" fontSize="11" fontFamily="Instrument Sans, sans-serif">
+          <text
+            x={padL + 4}
+            y={isNarrow ? baseBottom - 5 : zeroY + 15}
+            fill="#646E7D"
+            fontSize={isNarrow ? '10' : '11'}
+            fontFamily="Instrument Sans, sans-serif"
+          >
             Water-friendly ↓
           </text>
 
@@ -242,42 +272,54 @@ export function SequenceHotspotPlate({
           <path d={linePath} fill="none" stroke="#C84B31" strokeWidth="2.2" />
 
           {/* Annotated stem pins for active mutations */}
-          {sortedPins.map(([posIdx, pin], idx) => {
-            const cx = xAt(posIdx);
-            const cy = yAt(negGMix[posIdx]);
-            const isPos = pin.score >= 0;
-            const color = isPos ? '#C84B31' : '#2457C5';
-            const textColor = isPos ? '#A63923' : '#2457C5';
-            // Place above if curve is low or alternate with close neighbors
-            const prevPos = idx > 0 ? sortedPins[idx - 1][0] : -999;
-            const nearPrev = Math.abs(xAt(posIdx) - (prevPos >= 0 ? xAt(prevPos) : -999)) < 56;
-            let placeAbove = cy > padTop + 34 && isPos;
-            if (nearPrev) placeAbove = idx % 2 === 0;
-            const stemEndY = placeAbove ? Math.max(15, cy - 19) : Math.min(baseBottom - 4, cy + 19);
-            const labelY = placeAbove ? stemEndY - 3 : stemEndY + 10;
+          {(() => {
+            const labelMinGap = isNarrow ? 44 : 58;
+            let lastAboveX = -999;
+            let lastBelowX = -999;
+            return sortedPins.map(([posIdx, pin]) => {
+              const cx = xAt(posIdx);
+              const cy = yAt(negGMix[posIdx]);
+              const isPos = pin.score >= 0;
+              const color = isPos ? '#C84B31' : '#2457C5';
+              const textColor = isPos ? '#A63923' : '#2457C5';
+              let placeAbove = cy > padTop + 28 && isPos;
+              if (placeAbove && cx - lastAboveX < labelMinGap) {
+                placeAbove = false;
+              } else if (!placeAbove && cx - lastBelowX < labelMinGap) {
+                placeAbove = true;
+              }
+              if (placeAbove) lastAboveX = cx;
+              else lastBelowX = cx;
+              const stemEndY = placeAbove ? Math.max(16, cy - 19) : Math.min(baseBottom - 12, cy + 19);
+              const labelY = placeAbove ? stemEndY - 3 : stemEndY + 10;
+              const clampedTextX = Math.max(padL + 18, Math.min(W - padR - 18, cx));
 
-            return (
-              <g key={posIdx}>
-                <line x1={cx} y1={cy} x2={cx} y2={stemEndY} stroke={color} strokeWidth="1" strokeOpacity="0.65" />
-                <rect x={cx - 3.5} y={cy - 3.5} width="7" height="7" fill={color} stroke="#FFFFFF" strokeWidth="1.2" />
-                <text
-                  x={cx}
-                  y={labelY}
-                  textAnchor="middle"
-                  fill={textColor}
-                  fontSize="11.5"
-                  fontWeight="600"
-                  fontFamily="IBM Plex Mono, monospace"
-                >
-                  {pin.mutant.split(':')[0]}
-                </text>
-              </g>
-            );
-          })}
+              return (
+                <g key={posIdx}>
+                  <line x1={cx} y1={cy} x2={cx} y2={stemEndY} stroke={color} strokeWidth="1" strokeOpacity="0.65" />
+                  <rect x={cx - 3.5} y={cy - 3.5} width="7" height="7" fill={color} stroke="#FFFFFF" strokeWidth="1.2" />
+                  <text
+                    x={clampedTextX}
+                    y={labelY}
+                    textAnchor="middle"
+                    fill={textColor}
+                    fontSize={isNarrow ? '10.5' : '11.5'}
+                    fontWeight="600"
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    {pin.mutant.split(':')[0]}
+                  </text>
+                </g>
+              );
+            });
+          })()}
 
           {/* Bottom axis baseline + numeric position ticks */}
           <line x1={padL} y1={baseBottom} x2={W - padR} y2={baseBottom} stroke="#E5E3DB" strokeWidth="1" />
-          {ticks.map((pos) => {
+          {(isNarrow && ticks.length > 5
+            ? [ticks[0], ticks[Math.floor(ticks.length / 2)], ticks[ticks.length - 1]]
+            : ticks
+          ).map((pos) => {
             const idx = Math.max(0, Math.min(L - 1, pos - offset));
             const tx = xAt(idx);
             return (
@@ -287,7 +329,7 @@ export function SequenceHotspotPlate({
                 y={H - 8}
                 textAnchor={idx === 0 ? 'start' : idx === L - 1 ? 'end' : 'middle'}
                 fill="#646E7D"
-                fontSize="11"
+                fontSize={isNarrow ? '10.5' : '11'}
                 fontFamily="IBM Plex Mono, monospace"
               >
                 {pos}

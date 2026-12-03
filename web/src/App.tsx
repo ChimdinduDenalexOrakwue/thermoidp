@@ -256,15 +256,16 @@ export default function App() {
           <div className="container">
             <div className="hero-v2-grid">
               <div className="hero-v2-left">
-                <p className="hero-kicker">Open-source protein mutation scorer</p>
+                <p className="hero-kicker">Free, open-source protein scorer · runs in your browser</p>
                 <h1 className="hero-v2-title">Predict when a mutation makes a protein clump</h1>
                 <p className="hero-v2-body desktop-only-block">
-                  Some proteins stay flexible instead of folding into a rigid shape. A single genetic typo can make
-                  those strands stick together. ThermoIDP estimates that shift directly from amino-acid chemistry.
+                  Most proteins fold into one solid 3D shape. Others stay loose and flexible in water, like strands of
+                  wet yarn. A single letter swap can make those loose strands stick together into disease plaques—a
+                  shift AI models often miss. ThermoIDP scores that clumping risk straight from basic chemistry.
                 </p>
                 <p className="hero-v2-body mobile-only-block">
-                  Estimates how mutations change clumping in flexible disease proteins directly from amino-acid
-                  chemistry.
+                  Loose proteins can clump into disease plaques after one letter swap. ThermoIDP predicts that shift
+                  straight from basic chemistry.
                 </p>
 
                 <div className="hero-v2-actions desktop-only-flex">
@@ -290,7 +291,7 @@ export default function App() {
                       triggerText="Why does protein clumping matter?"
                       ariaLabel="Why does protein clumping matter?"
                       align="right"
-                      content="Protein clumping drives Alzheimer's, Parkinson's, and ALS — yet AI protein models often struggle on flexible strands without fixed 3D shapes. ThermoIDP scores them directly from basic chemistry."
+                      content="Protein clumping drives Alzheimer's, ALS, and Parkinson's. AI models trained on solid 3D folds often miss clumping in loose strands, so ThermoIDP scores them straight from amino-acid chemistry."
                     />
                   </div>
                 </div>
@@ -309,7 +310,7 @@ export default function App() {
               <div>
                 <h2 className="section-title">Try a protein mutation</h2>
                 <p className="section-subcopy desktop-only-block">
-                  Pick a well-known disease protein below, or paste your own sequence. Runs instantly in your browser.
+                  Pick a disease protein below, or paste your own sequence. Everything runs right in your browser.
                 </p>
               </div>
 

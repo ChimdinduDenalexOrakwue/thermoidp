@@ -3,9 +3,7 @@ import { BIBTEX_CITATION, GLOSSARY_ITEMS } from '../engine/presets.ts';
 import { BookIcon, DocIcon, GitHubIcon, XLogoIcon } from './Icons.tsx';
 
 export function ReferenceDrawersAndFooter() {
-  const [limitationsOpen, setLimitationsOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
-  );
+  const [limitationsOpen, setLimitationsOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [copiedBib, setCopiedBib] = useState(false);
 
@@ -19,7 +17,7 @@ export function ReferenceDrawersAndFooter() {
     <>
       <section className="drawers-section">
         <div className="container">
-          {/* Drawer 1: Research & limitations */}
+          {/* Drawer 1: Technical details & limitations */}
           <div className="drawer-row">
             <button
               type="button"
@@ -29,8 +27,8 @@ export function ReferenceDrawersAndFooter() {
             >
               <span className="drawer-title-wrap">
                 <DocIcon />
-                <span className="drawer-title">Research &amp; limitations</span>
-                <span className="drawer-sub">Where chemistry alone works — and where it stops</span>
+                <span className="drawer-title">Technical details &amp; limitations</span>
+                <span className="drawer-sub">Equations, ProteinGym caveats, CIs &amp; BibTeX</span>
               </span>
               <span className="drawer-icon">{limitationsOpen ? '−' : '+'}</span>
             </button>
@@ -39,32 +37,50 @@ export function ReferenceDrawersAndFooter() {
               <div className="drawer-body">
                 <div className="limitations-grid">
                   <div>
-                    <strong>TDP-43 toxicity direction:</strong> In the Bolognesi (2019) yeast study, solid clumping
-                    protects cells, so raw clumping scores run opposite to yeast toxicity (TDP-43{' '}
-                    <span className="mono">ρ = −0.724</span>; 3-dataset amyloid mean{' '}
+                    <strong>How the chemistry score works:</strong> Each site is scored from four classic amino-acid
+                    tables published between 1978 and 1999 (Wimley–White, Kyte–Doolittle, Chou–Fasman, Pace–Scholtz).
+                    No parameters are fit to mutation data. The total score sums sheet stickiness (
+                    <span className="mono">ΔΦ_β</span>) and membrane-helix drive (<span className="mono">ΔΦ_α</span>),
+                    minus electric charge push-back (<span className="mono">ΔG_elec</span>), in{' '}
+                    <span className="mono">O(L) + O(mk + m²)</span> time.
+                  </div>
+                  <div>
+                    <strong>TDP-43 sign direction:</strong> In the Bolognesi (2019) yeast study, solid clumps actually
+                    protect cells. That makes higher clumping scores point opposite to cell toxicity (TDP-43{' '}
+                    <span className="mono">ρ = −0.715</span> to <span className="mono">−0.724</span>; 3-study amyloid
+                    mean{' '}
                     <span className="mono" style={{ color: '#A63923' }}>
                       |ρ| = 0.538–0.571
                     </span>
-                    ). AI blending aligns direction automatically.
+                    ). AI blending aligns the sign automatically.
                   </div>
                   <div>
-                    <strong>High-pLDDT globular domains &amp; CIs:</strong> Chemistry scales alone average{' '}
-                    <span className="mono">+0.1254</span> across all 217 datasets (<span className="mono">+0.209</span>{' '}
-                    stability, <span className="mono">+0.340</span> membrane helices) and cannot infer active sites.
-                    Under pLDDT-gated fusion, sites with <span className="mono">pLDDT ≥ 75</span> receive 0% physics
-                    weight while retaining within-assay z-score standardization; all 6 tested baselines show positive
-                    point estimates while grouped 95% CIs cross zero for 3/6. Full 217-assay archives are published in{' '}
+                    <strong>Rigid proteins &amp; limits:</strong> Chemistry alone averages{' '}
+                    <span className="mono">+0.1254</span> across all 217 ProteinGym studies (
+                    <span className="mono">+0.209</span> on stability, <span className="mono">+0.340</span> on membrane
+                    helices). It cannot map conserved enzyme active sites. Use confidence gating on solid proteins: at{' '}
+                    <span className="mono">pLDDT ≥ 75</span>, physics weight is <span className="mono">0%</span> while
+                    keeping within-assay z-score standardization.
+                  </div>
+                  <div>
+                    <strong>Confidence intervals &amp; data:</strong> All 6 tested AI baselines show positive
+                    pLDDT-gated gains overall. Grouped 95% CIs (5,000 draws) stay strictly above zero for 3/6 (
+                    <span className="mono">ESMC-600M</span>, <span className="mono">GEMME</span>,{' '}
+                    <span className="mono">ESM2-650M</span>) and cross zero for 3/6 (<span className="mono">VenusREM</span>
+                    , <span className="mono">ProSST-2048</span>, <span className="mono">VespaG</span>) because only
+                    15/217 studies have mean <span className="mono">pLDDT &lt; 75</span>. Full files live in{' '}
                     <a
                       href="https://github.com/ChimdinduDenalexOrakwue/thermoidp/releases/tag/v0.1.0-eval-artifacts"
                       target="_blank"
                       rel="noreferrer"
+                      style={{ textDecoration: 'underline' }}
                     >
                       release v0.1.0-eval-artifacts
                     </a>
                     .
                   </div>
                 </div>
-                <div style={{ marginTop: 14 }}>
+                <div style={{ marginTop: 16 }}>
                   <button type="button" className="secondary-btn" onClick={handleCopyBibtex}>
                     {copiedBib ? 'BibTeX citation copied ✓' : 'Copy BibTeX citation'}
                   </button>
@@ -73,7 +89,7 @@ export function ReferenceDrawersAndFooter() {
             )}
           </div>
 
-          {/* Drawer 2: Words you'll see */}
+          {/* Drawer 2: Key terms explained */}
           <div className="drawer-row">
             <button
               type="button"
@@ -83,7 +99,8 @@ export function ReferenceDrawersAndFooter() {
             >
               <span className="drawer-title-wrap">
                 <BookIcon />
-                <span className="drawer-title">Words you&apos;ll see</span>
+                <span className="drawer-title">Key terms explained</span>
+                <span className="drawer-sub">Plain-English guide to every score and symbol</span>
               </span>
               <span className="drawer-icon">{glossaryOpen ? '−' : '+'}</span>
             </button>
@@ -104,7 +121,7 @@ export function ReferenceDrawersAndFooter() {
         </div>
       </section>
 
-      {/* Exact ants-bench-style centered footer */}
+      {/* Centered Footer (Responsive wrapping on narrow screens) */}
       <footer className="site-footer">
         <div className="container">
           <div className="footer-ants-row">

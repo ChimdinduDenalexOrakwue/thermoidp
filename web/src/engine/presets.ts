@@ -123,37 +123,37 @@ export const PRESETS: Record<PresetOption['id'], PresetOption> = {
       },
       A21G: {
         subtitle: "Flemish · early Alzheimer's",
-        explanation: 'Slightly loosens local hydrophobic packing',
+        explanation: 'Slightly loosens tight packing in the sticky middle patch',
         shortExplanation: 'Loosens local packing',
       },
       F19P: {
         subtitle: 'Structure breaker',
-        explanation: 'Adds a proline kink that disrupts flat sheets',
-        shortExplanation: 'Proline kink breaks sheets',
+        explanation: 'Adds a stiff proline bend that breaks flat sheets',
+        shortExplanation: 'Proline bend breaks sheets',
       },
       F20P: {
         subtitle: 'Structure breaker',
-        explanation: 'Adds a proline kink inside the sticky KLVFF patch',
-        shortExplanation: 'Proline kink in sticky patch',
+        explanation: 'Adds a stiff proline bend inside the sticky KLVFF patch',
+        shortExplanation: 'Proline bend in sticky patch',
       },
       I31D: {
         subtitle: 'Core charge insertion',
-        explanation: 'Places a water-loving charge inside sticky core',
+        explanation: 'Adds a water-loving charge into the sticky core',
         shortExplanation: 'Adds water-loving charge',
       },
       I31P: {
         subtitle: 'Core sheet breaker',
-        explanation: 'Inserts a rigid proline bend into the clumping core',
+        explanation: 'Adds a stiff proline bend inside the clumping core',
         shortExplanation: 'Proline bends core sheet',
       },
       I32P: {
         subtitle: 'Core sheet breaker',
-        explanation: 'Inserts a rigid proline bend into the clumping core',
+        explanation: 'Adds a stiff proline bend inside the clumping core',
         shortExplanation: 'Proline bends core sheet',
       },
       'E22G:D23N': {
         subtitle: 'Double charge removal',
-        explanation: 'Eliminates both adjacent negative guardrails at 22–23',
+        explanation: 'Removes both side-by-side protective charges at sites 22–23',
         shortExplanation: 'Removes both charges at 22–23',
       },
     },
@@ -205,34 +205,34 @@ export const PRESETS: Record<PresetOption['id'], PresetOption> = {
     ],
     mutationContexts: {
       A321V: {
-        subtitle: 'ALS-linked · hydrophobic core',
-        explanation: 'Adds hydrophobic bulk that reinforces core packing',
-        shortExplanation: 'Reinforces core packing',
+        subtitle: 'ALS-linked · sticky core',
+        explanation: 'Adds a water-hating side chain that tightens core packing',
+        shortExplanation: 'Tightens core packing',
       },
       M337V: {
         subtitle: 'ALS-linked · core packing',
-        explanation: 'Increases β-sheet preference in the assembly segment',
-        shortExplanation: 'Boosts core sheet packing',
+        explanation: 'Favors flat-sheet stacking inside the sticky core',
+        shortExplanation: 'Boosts core sheet stacking',
       },
       G294A: {
-        subtitle: 'ALS-linked · glycine-rich',
-        explanation: 'Reduces backbone flexibility in the glycine linker',
+        subtitle: 'ALS-linked · flexible linker',
+        explanation: 'Makes the flexible glycine linker slightly stiffer',
         shortExplanation: 'Stiffens glycine linker',
       },
       G298S: {
-        subtitle: 'ALS-linked · glycine-rich',
-        explanation: 'Mild polar swap in the flexible glycine region',
-        shortExplanation: 'Mild linker substitution',
+        subtitle: 'ALS-linked · flexible linker',
+        explanation: 'Small water-friendly swap in the flexible linker',
+        shortExplanation: 'Mild linker swap',
       },
       Q331K: {
         subtitle: 'ALS-linked · adds charge',
-        explanation: 'Introduces positive charge repulsion in the core',
+        explanation: 'Adds a positive charge that pushes strands apart',
         shortExplanation: 'Adds repelling +1 charge',
       },
       I318P: {
         subtitle: 'Core structure breaker',
-        explanation: 'Inserts a proline kink that breaks the central core',
-        shortExplanation: 'Proline kink breaks core',
+        explanation: 'Adds a stiff proline bend that breaks the central core',
+        shortExplanation: 'Proline bend breaks core',
       },
     },
     regions: [
@@ -251,7 +251,7 @@ export const PRESETS: Record<PresetOption['id'], PresetOption> = {
     zsAdditiveRho: -0.7145,
     zs3MacroCgRho: -0.7241,
     polarityNote:
-      'TDP-43 yeast toxicity direction: In the Bolognesi (2019) yeast experiment, solid clumping actually protects cells, so higher clumping scores run opposite to toxicity (ρ = −0.715). AI blending aligns this direction automatically.',
+      'Note on TDP-43 sign: In the Bolognesi (2019) yeast study, solid clumps actually protect cells. That makes higher clumping scores point opposite to cell toxicity (ρ = −0.715). AI blending flips the sign automatically.',
     demoFusionCsv: [
       '# Example CSV columns (AlphaFold confidence is optional)',
       'mutation, ai_score, alphafold_confidence',
@@ -284,32 +284,32 @@ export const PRESETS: Record<PresetOption['id'], PresetOption> = {
     mutationContexts: {
       E46K: {
         subtitle: "Parkinson's · membrane anchor",
-        explanation: 'Replaces −1 with +1 charge, strengthening lipid binding',
-        shortExplanation: 'Strengthens lipid attraction',
+        explanation: 'Swaps a −1 charge for +1, pulling the strand closer to cell membranes',
+        shortExplanation: 'Pulls closer to membranes',
       },
       A53T: {
-        subtitle: "Parkinson's · familial variant",
-        explanation: 'Subtle polar change inside the amphipathic region',
-        shortExplanation: 'Subtle polar shift',
+        subtitle: "Parkinson's · inherited variant",
+        explanation: 'Small polar swap inside the membrane-binding stretch',
+        shortExplanation: 'Small polar shift',
       },
       A30P: {
         subtitle: "Parkinson's · helix breaker",
-        explanation: 'Proline kink disrupts the membrane-binding helix',
+        explanation: 'Adds a stiff proline bend that breaks the membrane helix',
         shortExplanation: 'Proline breaks membrane helix',
       },
       G51D: {
         subtitle: "Parkinson's · charge shift",
-        explanation: 'Adds negative charge that opposes anionic lipids',
-        shortExplanation: 'Opposes lipid binding',
+        explanation: 'Adds a negative charge that pushes away from cell membranes',
+        shortExplanation: 'Pushes away from membranes',
       },
       V70P: {
         subtitle: 'NAC core breaker',
-        explanation: 'Inserts a rigid proline kink inside the NAC clumping core',
-        shortExplanation: 'Proline kink breaks NAC core',
+        explanation: 'Adds a stiff proline bend inside the sticky NAC core',
+        shortExplanation: 'Proline bend breaks NAC core',
       },
       V71D: {
         subtitle: 'Core charge insertion',
-        explanation: 'Places a water-loving charge inside the hydrophobic NAC core',
+        explanation: 'Drops a water-loving charge inside the sticky NAC core',
         shortExplanation: 'Adds charge in NAC core',
       },
     },
@@ -485,29 +485,29 @@ export const GATED_FUSION_ROWS = [
 
 export const GLOSSARY_ITEMS = [
   {
-    term: 'Flexible / disordered protein',
+    term: 'Flexible / disordered protein (IDP)',
     definition:
-      'A stretch of protein that stays floppy in water instead of folding into one rigid 3D shape. Many neurodegeneration-linked proteins (Amyloid-β42, TDP-43, α-Synuclein) are flexible until they clump.',
+      'A protein strand that stays loose in water instead of folding into one solid 3D shape. Disease proteins like Amyloid-β42, TDP-43, and α-Synuclein stay loose until they clump.',
   },
   {
     term: 'Clumping score (ΔF, kcal/mol)',
     definition:
-      'The estimated energy change caused by a mutation using classic amino-acid transfer and secondary-structure scales (1978–1999). Positive values mean stronger self-assembly / clumping; negative values oppose clumping.',
+      'The estimated energy shift from a letter swap, built from classic amino-acid chemistry tables (1978–1999). Positive scores mean stronger clumping. Negative scores help keep strands apart.',
   },
   {
-    term: 'Correlation (|ρ|)',
+    term: 'Ranking accuracy (|ρ|)',
     definition:
-      'Spearman rank correlation from 0 (random) to 1 (perfect ranking of experimental measurements). Magnitude |ρ| measures ranking accuracy regardless of whether an experiment defines higher numbers as "more toxic" or "more clumping."',
+      'Spearman rank match from 0 (random guess) to 1 (perfect order against lab data). Using |ρ| checks rank accuracy whether a lab study scores higher values as more toxic or more clumped.',
   },
   {
     term: 'AlphaFold confidence (pLDDT, 0–100)',
     definition:
-      "AlphaFold2's per-residue structural confidence estimate (0–100), not a direct physical measurement of folding. Low confidence (< 75) often flags intrinsic disorder or flexible loops; high confidence (≥ 85) typically aligns with well-ordered globular domains.",
+      "AlphaFold2's 0–100 confidence score at each protein site (not a direct physical folding test). Low scores (< 75) often mark loose strands. High scores (≥ 85) usually mark solid 3D folds.",
   },
   {
     term: 'Zero training labels',
     definition:
-      'Predictions computed directly from physical constants without fitting any parameter to experimental mutation datasets.',
+      'Scores come straight from fixed chemistry constants. No parameters are trained or tuned on lab mutation data.',
   },
 ];
 
