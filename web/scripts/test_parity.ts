@@ -387,7 +387,14 @@ function assert(cond: boolean, msg: string): void {
   for (const colName of [
     'ai',
     'score',
-    'fitness',
+    'predicted_fitness',
+    'pred_fitness',
+    'ai_fitness',
+    'model_fitness',
+    'plm_fitness',
+    'zero_shot_fitness',
+    'ESM2_fitness',
+    'ESMC_fitness',
     'llr',
     'log_likelihood',
     'delta_ll',
@@ -1007,8 +1014,303 @@ function assert(cond: boolean, msg: string): void {
     }
   }
 
+  // 14. 100% column-order-independent 3-tier confidence/pLDDT selection & tie rejection
+  {
+    // 14a. Tier-1 site-level plddt ALWAYS beats Tier-2 mean_plddt in EITHER column order (identical output, 0% chemistry weight)
+    const meanBeforePlddt = parseFusionTable(['mutant,ESMC,mean_plddt,plddt', 'WT,-1.5,45,95'].join('\n'));
+    const plddtBeforeMean = parseFusionTable(['mutant,ESMC,plddt,mean_plddt', 'WT,-1.5,95,45'].join('\n'));
+    assert(
+      meanBeforePlddt.errors.length === 0 &&
+        meanBeforePlddt.hasPlddt &&
+        meanBeforePlddt.rows.length === 1 &&
+        meanBeforePlddt.rows[0].plmScore === -1.5 &&
+        meanBeforePlddt.rows[0].plddt === 95 &&
+        meanBeforePlddt.selectedConfidenceColumn === 'plddt' &&
+        meanBeforePlddt.candidateConfidenceColumns.includes('plddt') &&
+        meanBeforePlddt.candidateConfidenceColumns.includes('mean_plddt'),
+      `Expected mean_plddt=45 before plddt=95 to select plddt=95, got ${JSON.stringify(meanBeforePlddt)}`,
+    );
+    assert(
+      JSON.stringify(meanBeforePlddt) === JSON.stringify(plddtBeforeMean),
+      `Expected 100% identical output regardless of mean_plddt/plddt column order: ${JSON.stringify(meanBeforePlddt)} vs ${JSON.stringify(plddtBeforeMean)}`,
+    );
+    for (const [label, parsed] of [
+      ['mean_plddt before plddt', meanBeforePlddt],
+      ['plddt before mean_plddt', plddtBeforeMean],
+    ] as const) {
+      const fused = fuseAf2Gated([parsed.rows[0].plmScore, -0.5], [1.2, -0.8], [parsed.rows[0].plddt, 95]);
+      assert(
+        fused.gate_weights[0] === 0 && fused.n_untouched_variants === 2,
+        `Expected 0% chemistry weight at plddt=95 for "${label}", got ${JSON.stringify(fused)}`,
+      );
+    }
+
+    // 14b. All Tier-2 aggregate qualifiers lose to Tier-1 site-level pLDDT in BOTH orders
+    for (const aggCol of [
+      'mean_plddt',
+      'avg_plddt',
+      'average_plddt',
+      'global_plddt',
+      'overall_plddt',
+      'protein_plddt',
+      'domain_plddt',
+      'chain_plddt',
+      'median_plddt',
+      'min_plddt',
+      'max_plddt',
+      'sum_plddt',
+    ]) {
+      const rA = parseFusionTable(`mutant,ESMC,${aggCol},site_plddt\nWT,-1.5,45,95\n`);
+      const rB = parseFusionTable(`mutant,ESMC,site_plddt,${aggCol}\nWT,-1.5,95,45\n`);
+      assert(
+        rA.errors.length === 0 &&
+          rA.rows.length === 1 &&
+          rA.rows[0].plddt === 95 &&
+          rA.selectedConfidenceColumn === 'site_plddt' &&
+          JSON.stringify(rA) === JSON.stringify(rB),
+        `Expected Tier-1 site_plddt=95 to beat Tier-2 "${aggCol}"=45 identically in both orders: ${JSON.stringify(rA)} vs ${JSON.stringify(rB)}`,
+      );
+    }
+
+    // 14c. Tier-2 aggregate pLDDT beats Tier-3 generic confidence in BOTH orders
+    const rConfBeforeMean = parseFusionTable(['mutant,ESMC,alphafold_confidence,mean_plddt', 'WT,-1.5,35,88'].join('\n'));
+    const rMeanBeforeConf = parseFusionTable(['mutant,ESMC,mean_plddt,alphafold_confidence', 'WT,-1.5,88,35'].join('\n'));
+    assert(
+      rConfBeforeMean.errors.length === 0 &&
+        rConfBeforeMean.rows.length === 1 &&
+        rConfBeforeMean.rows[0].plddt === 88 &&
+        rConfBeforeMean.selectedConfidenceColumn === 'mean_plddt' &&
+        JSON.stringify(rConfBeforeMean) === JSON.stringify(rMeanBeforeConf),
+      `Expected Tier-2 mean_plddt=88 to beat Tier-3 alphafold_confidence=35 in both orders, got ${JSON.stringify(rConfBeforeMean)}`,
+    );
+
+    // 14d. Tier-1 vs Tier-1 tie (af2_plddt vs site_plddt) rejects in BOTH orders until explicit confidenceColumn is passed
+    const tier1TieFwd = ['mutant,ESMC,af2_plddt,site_plddt', 'WT,-1.5,45,95'].join('\n');
+    const tier1TieRev = ['mutant,ESMC,site_plddt,af2_plddt', 'WT,-1.5,95,45'].join('\n');
+    for (const [label, csv] of [
+      ['af2_plddt,site_plddt', tier1TieFwd],
+      ['site_plddt,af2_plddt', tier1TieRev],
+    ] as const) {
+      const rTie = parseFusionTable(csv);
+      assert(
+        rTie.rows.length === 0 &&
+          !rTie.hasPlddt &&
+          rTie.selectedConfidenceColumn === undefined &&
+          rTie.candidateConfidenceColumns.length === 2 &&
+          rTie.candidateConfidenceColumns.includes('af2_plddt') &&
+          rTie.candidateConfidenceColumns.includes('site_plddt') &&
+          rTie.errors.length === 1 &&
+          rTie.errors[0].includes('Multiple competing confidence/pLDDT columns detected'),
+        `Expected Tier-1 tie rejection for "${label}", got ${JSON.stringify(rTie)}`,
+      );
+      const rPickSite = parseFusionTable(csv, { confidenceColumn: 'site_plddt' });
+      assert(
+        rPickSite.errors.length === 0 &&
+          rPickSite.hasPlddt &&
+          rPickSite.rows.length === 1 &&
+          rPickSite.rows[0].plddt === 95 &&
+          rPickSite.selectedConfidenceColumn === 'site_plddt',
+        `Expected explicit site_plddt selection to return 95 for "${label}", got ${JSON.stringify(rPickSite)}`,
+      );
+      const rPickAf2 = parseFusionTable(csv, { confidenceColumn: 'af2_plddt' });
+      assert(
+        rPickAf2.errors.length === 0 &&
+          rPickAf2.hasPlddt &&
+          rPickAf2.rows.length === 1 &&
+          rPickAf2.rows[0].plddt === 45 &&
+          rPickAf2.selectedConfidenceColumn === 'af2_plddt',
+        `Expected explicit af2_plddt selection to return 45 for "${label}", got ${JSON.stringify(rPickAf2)}`,
+      );
+    }
+
+    // 14e. Tier-2 vs Tier-2 tie (mean_plddt vs avg_plddt) rejects in BOTH orders until explicit confidenceColumn is passed
+    const tier2TieFwd = ['mutant,ESMC,mean_plddt,avg_plddt', 'WT,-1.5,45,95'].join('\n');
+    const tier2TieRev = ['mutant,ESMC,avg_plddt,mean_plddt', 'WT,-1.5,95,45'].join('\n');
+    for (const [label, csv] of [
+      ['mean_plddt,avg_plddt', tier2TieFwd],
+      ['avg_plddt,mean_plddt', tier2TieRev],
+    ] as const) {
+      const rTie2 = parseFusionTable(csv);
+      assert(
+        rTie2.rows.length === 0 &&
+          !rTie2.hasPlddt &&
+          rTie2.selectedConfidenceColumn === undefined &&
+          rTie2.candidateConfidenceColumns.length === 2 &&
+          rTie2.errors.length === 1 &&
+          rTie2.errors[0].includes('Multiple competing confidence/pLDDT columns detected'),
+        `Expected Tier-2 tie rejection for "${label}", got ${JSON.stringify(rTie2)}`,
+      );
+      const rPickAvg = parseFusionTable(csv, { confidenceColumn: 'avg_plddt' });
+      assert(
+        rPickAvg.errors.length === 0 &&
+          rPickAvg.hasPlddt &&
+          rPickAvg.rows.length === 1 &&
+          rPickAvg.rows[0].plddt === 95 &&
+          rPickAvg.selectedConfidenceColumn === 'avg_plddt',
+        `Expected explicit avg_plddt selection to return 95 for "${label}", got ${JSON.stringify(rPickAvg)}`,
+      );
+    }
+
+    // 14f. Tier-3 vs Tier-3 tie & duplicate plddt header rejection
+    const tier3Tie = ['mutant,ESMC,confidence,af2_confidence', 'WT,-1.5,45,95'].join('\n');
+    const rTie3 = parseFusionTable(tier3Tie);
+    assert(
+      rTie3.rows.length === 0 &&
+        rTie3.selectedConfidenceColumn === undefined &&
+        rTie3.candidateConfidenceColumns.length === 2 &&
+        rTie3.errors.length === 1,
+      `Expected Tier-3 tie rejection, got ${JSON.stringify(rTie3)}`,
+    );
+    const rPickTier3 = parseFusionTable(tier3Tie, { confidenceColumn: 'af2_confidence' });
+    assert(
+      rPickTier3.errors.length === 0 && rPickTier3.rows[0].plddt === 95 && rPickTier3.selectedConfidenceColumn === 'af2_confidence',
+      `Expected explicit af2_confidence selection to pass, got ${JSON.stringify(rPickTier3)}`,
+    );
+
+    const dupPlddt = ['mutant,ESMC,plddt,plddt', 'WT,-1.5,45,95'].join('\n');
+    const rDupPlddt = parseFusionTable(dupPlddt);
+    assert(
+      rDupPlddt.rows.length === 0 && !rDupPlddt.hasPlddt && rDupPlddt.errors.length === 1,
+      `Expected duplicate plddt header rejection, got ${JSON.stringify(rDupPlddt)}`,
+    );
+    const rDupPlddtPick = parseFusionTable(dupPlddt, { confidenceColumn: 'plddt' });
+    assert(
+      rDupPlddtPick.rows.length === 0 && !rDupPlddtPick.hasPlddt && rDupPlddtPick.errors.length === 1,
+      `Expected duplicate plddt header rejection even with explicit confidenceColumn, got ${JSON.stringify(rDupPlddtPick)}`,
+    );
+
+    // 14g. Explicit override to Tier-2 column works; invalid confidenceColumn (alphafold_pae) is rejected; combined 2-AI + 2-pLDDT ambiguity
+    const rOverrideMean = parseFusionTable(['mutant,ESMC,mean_plddt,plddt', 'WT,-1.5,45,95'].join('\n'), {
+      confidenceColumn: 'mean_plddt',
+    });
+    assert(
+      rOverrideMean.errors.length === 0 && rOverrideMean.rows[0].plddt === 45 && rOverrideMean.selectedConfidenceColumn === 'mean_plddt',
+      `Expected explicit mean_plddt override to return 45, got ${JSON.stringify(rOverrideMean)}`,
+    );
+    const rBadConfPick = parseFusionTable(['mutant,ESMC,alphafold_pae,plddt', 'WT,-1.5,15,95'].join('\n'), {
+      confidenceColumn: 'alphafold_pae',
+    });
+    assert(
+      rBadConfPick.rows.length === 0 && !rBadConfPick.hasPlddt && rBadConfPick.errors.length === 1,
+      `Expected explicit non-qualifying confidenceColumn "alphafold_pae" to be rejected, got ${JSON.stringify(rBadConfPick)}`,
+    );
+    const bothAmbig = ['mutant,ESM2_650M,ESMC_600M,af2_plddt,site_plddt', 'WT,-1.1,-2.2,45,95'].join('\n');
+    const rBothAmbig = parseFusionTable(bothAmbig);
+    assert(
+      rBothAmbig.rows.length === 0 &&
+        rBothAmbig.candidateScoreColumns.length === 2 &&
+        rBothAmbig.candidateConfidenceColumns.length === 2 &&
+        rBothAmbig.errors.length === 2,
+      `Expected combined AI+confidence ambiguity to surface both candidate lists & errors, got ${JSON.stringify(rBothAmbig)}`,
+    );
+    const rBothPicked = parseFusionTable(bothAmbig, { scoreColumn: 'ESMC_600M', confidenceColumn: 'site_plddt' });
+    assert(
+      rBothPicked.errors.length === 0 &&
+        rBothPicked.rows.length === 1 &&
+        rBothPicked.rows[0].plmScore === -2.2 &&
+        rBothPicked.rows[0].plddt === 95 &&
+        rBothPicked.selectedScoreColumn === 'ESMC_600M' &&
+        rBothPicked.selectedConfidenceColumn === 'site_plddt',
+      `Expected combined explicit selection to succeed, got ${JSON.stringify(rBothPicked)}`,
+    );
+  }
+
+  // 15. Bare "fitness" excluded as ambiguous/experimental outcome column; explicit model-prefixed/prediction fitness headers preserved
+  {
+    const bareFitnessOnly = ['mutant,fitness,plddt', 'WT,0.8,60'].join('\n');
+    const rBareFit = parseFusionTable(bareFitnessOnly);
+    assert(
+      rBareFit.rows.length === 0 &&
+        !rBareFit.hasPlddt &&
+        rBareFit.candidateScoreColumns.length === 0 &&
+        rBareFit.errors.length === 1 &&
+        rBareFit.errors[0].includes('"fitness"') &&
+        rBareFit.errors[0].toLowerCase().includes('cannot be used as ai predictions'),
+      `Expected bare fitness standalone rejection, got ${JSON.stringify(rBareFit)}`,
+    );
+
+    const fitPlusEsmc = ['mutant,fitness,ESMC,plddt', 'WT,0.8,-1.5,60'].join('\n');
+    const rFitEsmc = parseFusionTable(fitPlusEsmc);
+    assert(
+      rFitEsmc.errors.length === 0 &&
+        rFitEsmc.hasPlddt &&
+        rFitEsmc.rows.length === 1 &&
+        rFitEsmc.rows[0].plmScore === -1.5 &&
+        rFitEsmc.rows[0].plddt === 60 &&
+        rFitEsmc.selectedScoreColumn === 'ESMC' &&
+        rFitEsmc.candidateScoreColumns.length === 1 &&
+        rFitEsmc.candidateScoreColumns[0] === 'ESMC',
+      `Expected mutant,fitness,ESMC,plddt to pick ESMC (-1.5) and ignore fitness, got ${JSON.stringify(rFitEsmc)}`,
+    );
+
+    // Explicit selection of excluded bare fitness MUST be rejected
+    const rPickFit = parseFusionTable(fitPlusEsmc, { scoreColumn: 'fitness' });
+    assert(
+      rPickFit.rows.length === 0 && rPickFit.errors.length === 1 && !rPickFit.candidateScoreColumns.includes('fitness'),
+      `Expected explicit selection of excluded "fitness" to fail, got ${JSON.stringify(rPickFit)}`,
+    );
+
+    // All bare / experimental fitness variants rejected standalone AND ignored alongside ESMC
+    for (const exclFit of [
+      'fitness',
+      'Fitness',
+      'fitness_score',
+      'exp_fitness',
+      'measured_fitness',
+      'dms_fitness',
+      'assay_fitness',
+      'observed_fitness',
+      'experimental_fitness',
+      'true_fitness',
+      'fitness_exp',
+    ]) {
+      const rOnly = parseFusionTable(`mutant,${exclFit},plddt\nWT,0.8,60\n`);
+      assert(
+        rOnly.rows.length === 0 && rOnly.candidateScoreColumns.length === 0 && rOnly.errors.length === 1,
+        `Expected "${exclFit}" standalone to be rejected, got ${JSON.stringify(rOnly)}`,
+      );
+      const rWithEsmc = parseFusionTable(`mutant,${exclFit},ESMC,plddt\nWT,0.8,-1.5,60\n`);
+      assert(
+        rWithEsmc.errors.length === 0 &&
+          rWithEsmc.rows.length === 1 &&
+          rWithEsmc.rows[0].plmScore === -1.5 &&
+          rWithEsmc.selectedScoreColumn === 'ESMC' &&
+          rWithEsmc.candidateScoreColumns.length === 1,
+        `Expected "${exclFit}" + ESMC to pick ESMC (-1.5), got ${JSON.stringify(rWithEsmc)}`,
+      );
+    }
+
+    // Explicit model-prefixed and prediction fitness headers remain accepted
+    for (const validFit of [
+      'ESM2_fitness',
+      'ESMC_fitness',
+      'ESM2_650M_fitness',
+      'ProSST_2048_fitness',
+      'GEMME_fitness',
+      'predicted_fitness',
+      'pred_fitness',
+      'ai_fitness',
+      'model_fitness',
+      'plm_fitness',
+      'zero_shot_fitness',
+      'zs_fitness',
+    ]) {
+      const rValid = parseFusionTable(`mutant,fitness,${validFit},plddt\nWT,0.8,-1.5,60\n`);
+      assert(
+        rValid.errors.length === 0 &&
+          rValid.hasPlddt &&
+          rValid.rows.length === 1 &&
+          rValid.rows[0].plmScore === -1.5 &&
+          rValid.selectedScoreColumn === validFit &&
+          rValid.candidateScoreColumns.length === 1 &&
+          rValid.candidateScoreColumns[0] === validFit,
+        `Expected explicit prediction header "${validFit}" to be picked over bare fitness, got ${JSON.stringify(rValid)}`,
+      );
+    }
+  }
+
   console.log(
-    '  [PASS] parseFusionTable validation (strict pLDDT/confidence vs PAE/pTM/ipTM, strict positive AI score grammar & diagnostic exclusion, presets, multi-column selection, all prior Wave-17 fixtures)',
+    '  [PASS] parseFusionTable validation (3-tier order-independent confidence/pLDDT selection & tie rejection, bare fitness exclusion vs explicit prediction fitness, strict pLDDT vs PAE/pTM/ipTM, strict positive AI score grammar, presets, multi-column selection, all prior Wave-17/18 fixtures)',
   );
 }
 

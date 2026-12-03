@@ -20,6 +20,7 @@ export interface ParsedFusionRow {
 
 export interface ParseFusionTableOptions {
   scoreColumn?: string;
+  confidenceColumn?: string;
 }
 
 export interface ParsedFusionTable {
@@ -28,6 +29,8 @@ export interface ParsedFusionTable {
   plmColumnName: string;
   candidateScoreColumns: string[];
   selectedScoreColumn?: string;
+  candidateConfidenceColumns: string[];
+  selectedConfidenceColumn?: string;
   errors: string[];
 }
 
@@ -41,6 +44,10 @@ export function parseFusionTable(
       : typeof options?.scoreColumn === 'string'
         ? options.scoreColumn.trim()
         : '';
+  const requestedConfidenceColumn =
+    typeof options === 'object' && options !== null && typeof options.confidenceColumn === 'string'
+      ? options.confidenceColumn.trim()
+      : '';
 
   const lines = rawText
     .split(/\r?\n/)
@@ -54,6 +61,8 @@ export function parseFusionTable(
       plmColumnName: 'plm_score',
       candidateScoreColumns: [],
       selectedScoreColumn: undefined,
+      candidateConfidenceColumns: [],
+      selectedConfidenceColumn: undefined,
       errors: [],
     };
   }
@@ -69,6 +78,8 @@ export function parseFusionTable(
   let plmColumnName = 'plm_score';
   let candidateScoreColumns: string[] = [];
   let selectedScoreColumn: string | undefined = undefined;
+  let candidateConfidenceColumns: string[] = [];
+  let selectedConfidenceColumn: string | undefined = undefined;
   let startRow = 0;
 
   if (expectedCols < 2) {
@@ -78,6 +89,8 @@ export function parseFusionTable(
       plmColumnName,
       candidateScoreColumns: [],
       selectedScoreColumn: undefined,
+      candidateConfidenceColumns: [],
+      selectedConfidenceColumn: undefined,
       errors: [`Row 1: expected at least 2 columns (mutant, AI score), found ${expectedCols}.`],
     };
   }
@@ -193,6 +206,8 @@ export function parseFusionTable(
     'obs',
     'target',
     'targets',
+    'fitness',
+    'fitness_score',
     'fitness_exp',
     'exp_fitness',
     'experimental_fitness',
@@ -506,8 +521,24 @@ export function parseFusionTable(
     'score_bin',
   ]);
 
-  // Strict allowlist of qualifiers permitted alongside an explicit "plddt" token.
-  const PLDDT_QUALIFIER_TOKENS = new Set([
+  // Aggregate qualifiers that demote a pLDDT column from Tier 1 (site-level) to Tier 2 (aggregate).
+  const AGGREGATE_PLDDT_TOKENS = new Set([
+    'mean',
+    'avg',
+    'average',
+    'global',
+    'overall',
+    'protein',
+    'domain',
+    'chain',
+    'median',
+    'min',
+    'max',
+    'sum',
+  ]);
+
+  // Strict allowlist of site-level qualifiers permitted alongside an explicit "plddt" token (Tier 1).
+  const SITE_PLDDT_QUALIFIER_TOKENS = new Set([
     'af',
     'af2',
     'af3',
@@ -517,10 +548,6 @@ export function parseFusionTable(
     'colabfold',
     'esmfold',
     'openfold',
-    'mean',
-    'avg',
-    'average',
-    'median',
     'site',
     'residue',
     'res',
@@ -539,7 +566,7 @@ export function parseFusionTable(
     'variant',
   ]);
 
-  // Strict allowlist of qualifiers permitted alongside an explicit "confidence" token.
+  // Strict allowlist of qualifiers permitted alongside an explicit "confidence" token (Tier 3).
   const CONFIDENCE_QUALIFIER_TOKENS = new Set([
     'af',
     'af2',
@@ -565,13 +592,13 @@ export function parseFusionTable(
   ]);
 
   // Generic (non-model-family) exact AI prediction score headers.
+  // Bare "fitness" / "fitness_score" are intentionally EXCLUDED as ambiguous/experimental outcome columns.
   const AI_SCORE_EXACT_HEADERS = new Set([
     'ai',
     'ai_score',
+    'ai_fitness',
     'score',
     'scores',
-    'fitness',
-    'fitness_score',
     'llr',
     'log_likelihood',
     'log_likelihood_ratio',
@@ -580,15 +607,20 @@ export function parseFusionTable(
     'dllr',
     'plm',
     'plm_score',
+    'plm_fitness',
     'zero_shot',
     'zero_shot_score',
+    'zero_shot_fitness',
     'zs_score',
+    'zs_fitness',
     'prediction',
     'pred',
     'pred_score',
+    'pred_fitness',
     'predicted_score',
     'predicted_fitness',
     'model_score',
+    'model_fitness',
     'model_pred',
     'model_prediction',
     'am_score',
@@ -786,16 +818,31 @@ export function parseFusionTable(
     );
   };
 
-  // Tier 1 (highest priority): explicit per-residue pLDDT header.
+  // Tier 1 (highest priority): site-level / per-residue pLDDT header (strictly excluding aggregate qualifiers).
   // NEVER matches bare "alphafold" / "af" / "af2" or PAE/pTM/ipTM/RMSD/TM-score/error/uncertainty metrics.
-  const isStrictPlddtHeader = (raw: string, norm: string): boolean => {
+  const isSitePlddtHeader = (raw: string, norm: string): boolean => {
     if (!norm || hasPlddtRejectToken(raw, norm)) return false;
     const tokens = tokenizeHeader(raw);
     if (!tokens.includes('plddt')) return false;
-    return tokens.every((tok) => tok === 'plddt' || PLDDT_QUALIFIER_TOKENS.has(tok));
+    if (tokens.some((tok) => AGGREGATE_PLDDT_TOKENS.has(tok))) return false;
+    return tokens.every((tok) => tok === 'plddt' || SITE_PLDDT_QUALIFIER_TOKENS.has(tok));
   };
 
-  // Tier 2 (used only when no explicit pLDDT header is present): explicit local/AF confidence header.
+  // Tier 2: aggregate pLDDT header (explicit pLDDT with an aggregate qualifier such as mean/avg/global/protein/median).
+  const isAggregatePlddtHeader = (raw: string, norm: string): boolean => {
+    if (!norm || hasPlddtRejectToken(raw, norm)) return false;
+    const tokens = tokenizeHeader(raw);
+    if (!tokens.includes('plddt')) return false;
+    if (!tokens.some((tok) => AGGREGATE_PLDDT_TOKENS.has(tok))) return false;
+    return tokens.every(
+      (tok) =>
+        tok === 'plddt' ||
+        SITE_PLDDT_QUALIFIER_TOKENS.has(tok) ||
+        AGGREGATE_PLDDT_TOKENS.has(tok),
+    );
+  };
+
+  // Tier 3 (used only when no explicit pLDDT header is present): explicit local/AF confidence header.
   const isExplicitConfidenceHeader = (raw: string, norm: string): boolean => {
     if (!norm || hasPlddtRejectToken(raw, norm)) return false;
     const tokens = tokenizeHeader(raw);
@@ -803,8 +850,15 @@ export function parseFusionTable(
     return tokens.every((tok) => tok === 'confidence' || CONFIDENCE_QUALIFIER_TOKENS.has(tok));
   };
 
+  const getConfidenceTier = (raw: string, norm: string): 1 | 2 | 3 | 0 => {
+    if (isSitePlddtHeader(raw, norm)) return 1;
+    if (isAggregatePlddtHeader(raw, norm)) return 2;
+    if (isExplicitConfidenceHeader(raw, norm)) return 3;
+    return 0;
+  };
+
   const isPlddtHeader = (raw: string, norm: string): boolean =>
-    isStrictPlddtHeader(raw, norm) || isExplicitConfidenceHeader(raw, norm);
+    getConfidenceTier(raw, norm) > 0;
 
   const isExperimentalOutcomeHeader = (raw: string, norm: string): boolean => {
     if (!norm) return false;
@@ -936,18 +990,35 @@ export function parseFusionTable(
     startRow = 1;
     const normalized = firstCols.map(normalizeHeader);
 
-    // Prioritize explicit per-residue pLDDT headers over generic/AF confidence headers.
-    let plddtCand = firstCols.findIndex((raw, i) => isStrictPlddtHeader(raw, normalized[i]));
-    if (plddtCand < 0) {
-      plddtCand = firstCols.findIndex((raw, i) => isExplicitConfidenceHeader(raw, normalized[i]));
+    // Scan ALL headers into 3 explicit precedence tiers (100% column-order independent):
+    //   Tier 1: Site-level / per-residue pLDDT (excluding aggregate qualifiers)
+    //   Tier 2: Aggregate pLDDT (mean/avg/average/global/overall/protein/domain/chain/median/min/max/sum)
+    //   Tier 3: Explicit generic confidence (excluding PAE/pTM/ipTM/RMSD/TM-score/error/uncertainty/etc.)
+    const tier1ConfIndices: number[] = [];
+    const tier2ConfIndices: number[] = [];
+    const tier3ConfIndices: number[] = [];
+    for (let i = 0; i < firstCols.length; i++) {
+      const tier = getConfidenceTier(firstCols[i], normalized[i]);
+      if (tier === 1) tier1ConfIndices.push(i);
+      else if (tier === 2) tier2ConfIndices.push(i);
+      else if (tier === 3) tier3ConfIndices.push(i);
     }
-    if (plddtCand >= 0) plddtIdx = plddtCand;
 
-    const mCand = normalized.findIndex((c, i) => i !== plddtIdx && isMutantHeader(c));
+    const winningConfTierIndices =
+      tier1ConfIndices.length > 0
+        ? tier1ConfIndices
+        : tier2ConfIndices.length > 0
+          ? tier2ConfIndices
+          : tier3ConfIndices;
+    const allConfIndices = [...tier1ConfIndices, ...tier2ConfIndices, ...tier3ConfIndices];
+    const allConfIdxSet = new Set(allConfIndices);
+    candidateConfidenceColumns = allConfIndices.map((i) => firstCols[i]);
+
+    const mCand = normalized.findIndex((c, i) => !allConfIdxSet.has(i) && isMutantHeader(c));
 
     const aiCandIndices: number[] = [];
     for (let i = 0; i < firstCols.length; i++) {
-      if (i === mCand || i === plddtIdx) continue;
+      if (i === mCand || allConfIdxSet.has(i)) continue;
       if (isAiScoreHeader(firstCols[i], normalized[i])) {
         aiCandIndices.push(i);
       }
@@ -958,7 +1029,7 @@ export function parseFusionTable(
     const excludedMetaCols: string[] = [];
     const unrecognizedCols: string[] = [];
     for (let i = 0; i < firstCols.length; i++) {
-      if (i === mCand || i === plddtIdx || aiCandIndices.includes(i)) continue;
+      if (i === mCand || allConfIdxSet.has(i) || aiCandIndices.includes(i)) continue;
       const rawCol = firstCols[i].trim();
       if (!rawCol) continue;
       if (isExperimentalOutcomeHeader(rawCol, normalized[i])) {
@@ -982,6 +1053,8 @@ export function parseFusionTable(
         plmColumnName,
         candidateScoreColumns: [],
         selectedScoreColumn: undefined,
+        candidateConfidenceColumns,
+        selectedConfidenceColumn: undefined,
         errors: [
           `Header is missing a recognized mutation column (e.g. "mutant", "mutation", "variant") and a distinct numeric AI score column (accepted headers: ${ACCEPTED_AI_HEADERS_HINT}).${note}`,
         ],
@@ -999,6 +1072,8 @@ export function parseFusionTable(
         plmColumnName,
         candidateScoreColumns,
         selectedScoreColumn: undefined,
+        candidateConfidenceColumns,
+        selectedConfidenceColumn: undefined,
         errors: [
           `Header is missing a recognized mutation column (expected e.g. "mutant", "mutation", or "variant").${note}`,
         ],
@@ -1029,6 +1104,8 @@ export function parseFusionTable(
           plmColumnName,
           candidateScoreColumns: [],
           selectedScoreColumn: undefined,
+          candidateConfidenceColumns,
+          selectedConfidenceColumn: undefined,
           errors: [
             `No qualifying AI prediction column found — ${parts.join(' and ')} cannot be used as AI predictions. Provide or rename a model prediction column (e.g. ${ACCEPTED_AI_HEADERS_HINT}).`,
           ],
@@ -1041,6 +1118,8 @@ export function parseFusionTable(
           plmColumnName,
           candidateScoreColumns: [],
           selectedScoreColumn: undefined,
+          candidateConfidenceColumns,
+          selectedConfidenceColumn: undefined,
           errors: [
             `Header has no recognized AI score column — unrecognized column(s) ${unrecognizedCols.map((u) => `"${u}"`).join(', ')} will not be interpreted as AI scores. Rename your AI score column to a recognized header (e.g. ${ACCEPTED_AI_HEADERS_HINT}).`,
           ],
@@ -1052,27 +1131,18 @@ export function parseFusionTable(
         plmColumnName,
         candidateScoreColumns: [],
         selectedScoreColumn: undefined,
+        candidateConfidenceColumns,
+        selectedConfidenceColumn: undefined,
         errors: [
           `Header is missing a distinct numeric AI score column separate from mutant and pLDDT/confidence columns (expected e.g. "mutant, ai_score" or "mutant, ai_score, plddt"; accepted AI score headers: ${ACCEPTED_AI_HEADERS_HINT}).`,
         ],
       };
     }
 
-    // Require explicit column selection when >= 2 qualifying AI score columns exist.
-    if (aiCandIndices.length >= 2 && !requestedScoreColumn) {
-      return {
-        rows: [],
-        hasPlddt: false,
-        plmColumnName,
-        candidateScoreColumns,
-        selectedScoreColumn: undefined,
-        errors: [
-          `Multiple AI prediction columns detected (${candidateScoreColumns.map((c) => `"${c}"`).join(', ')}). Select one AI score column to run fusion.`,
-        ],
-      };
-    }
+    const selectionErrors: string[] = [];
 
-    let chosenIdx = aiCandIndices[0];
+    // Resolve AI score column (require explicit selection when >= 2 qualifying AI score columns exist).
+    let chosenScoreIdx = -1;
     if (requestedScoreColumn) {
       let matches = aiCandIndices.filter((i) => firstCols[i] === requestedScoreColumn);
       if (matches.length === 0) {
@@ -1080,35 +1150,85 @@ export function parseFusionTable(
         matches = aiCandIndices.filter((i) => firstCols[i].toLowerCase() === reqLower);
       }
       if (matches.length === 0) {
-        return {
-          rows: [],
-          hasPlddt: false,
-          plmColumnName,
-          candidateScoreColumns,
-          selectedScoreColumn: undefined,
-          errors: [
-            `Selected AI score column "${requestedScoreColumn}" is not a qualifying AI prediction column in this table (available: ${candidateScoreColumns.map((c) => `"${c}"`).join(', ')}).`,
-          ],
-        };
+        selectionErrors.push(
+          `Selected AI score column "${requestedScoreColumn}" is not a qualifying AI prediction column in this table (available: ${candidateScoreColumns.map((c) => `"${c}"`).join(', ')}).`,
+        );
+      } else if (matches.length > 1) {
+        selectionErrors.push(
+          `Duplicate AI prediction column name "${requestedScoreColumn}" is ambiguous. Give each AI prediction column a unique header.`,
+        );
+      } else {
+        chosenScoreIdx = matches[0];
+        selectedScoreColumn = firstCols[chosenScoreIdx];
       }
-      if (matches.length > 1) {
-        return {
-          rows: [],
-          hasPlddt: false,
-          plmColumnName,
-          candidateScoreColumns,
-          selectedScoreColumn: undefined,
-          errors: [
-            `Duplicate AI prediction column name "${requestedScoreColumn}" is ambiguous. Give each AI prediction column a unique header.`,
-          ],
-        };
-      }
-      chosenIdx = matches[0];
+    } else if (aiCandIndices.length >= 2) {
+      selectionErrors.push(
+        `Multiple AI prediction columns detected (${candidateScoreColumns.map((c) => `"${c}"`).join(', ')}). Select one AI score column to run fusion.`,
+      );
+    } else {
+      chosenScoreIdx = aiCandIndices[0];
+      selectedScoreColumn = firstCols[chosenScoreIdx];
     }
 
-    plmIdx = chosenIdx;
-    plmColumnName = firstCols[chosenIdx];
-    selectedScoreColumn = firstCols[chosenIdx];
+    // Resolve confidence/pLDDT column using 3-tier precedence (100% column-order independent).
+    let chosenConfIdx = -1;
+    if (requestedConfidenceColumn) {
+      let matches = allConfIndices.filter((i) => firstCols[i] === requestedConfidenceColumn);
+      if (matches.length === 0) {
+        const reqLower = requestedConfidenceColumn.toLowerCase();
+        matches = allConfIndices.filter((i) => firstCols[i].toLowerCase() === reqLower);
+      }
+      if (matches.length === 0) {
+        const availNote =
+          candidateConfidenceColumns.length > 0
+            ? `available: ${candidateConfidenceColumns.map((c) => `"${c}"`).join(', ')}`
+            : 'no qualifying confidence/pLDDT columns found';
+        selectionErrors.push(
+          `Selected confidence/pLDDT column "${requestedConfidenceColumn}" is not a qualifying confidence/pLDDT column in this table (${availNote}).`,
+        );
+      } else if (matches.length > 1) {
+        selectionErrors.push(
+          `Duplicate confidence/pLDDT column name "${requestedConfidenceColumn}" is ambiguous. Give each confidence column a unique header.`,
+        );
+      } else {
+        chosenConfIdx = matches[0];
+        selectedConfidenceColumn = firstCols[chosenConfIdx];
+      }
+    } else if (winningConfTierIndices.length === 1) {
+      chosenConfIdx = winningConfTierIndices[0];
+      selectedConfidenceColumn = firstCols[chosenConfIdx];
+    } else if (winningConfTierIndices.length >= 2) {
+      const competingCols = winningConfTierIndices.map((i) => firstCols[i]);
+      const uniqueLower = new Set(competingCols.map((c) => c.toLowerCase()));
+      if (uniqueLower.size < competingCols.length) {
+        selectionErrors.push(
+          `Multiple competing confidence/pLDDT columns detected (${competingCols.map((c) => `"${c}"`).join(', ')}) with duplicate header names. Give each confidence column a unique header or select which confidence column to use.`,
+        );
+      } else {
+        selectionErrors.push(
+          `Multiple competing confidence/pLDDT columns detected (${competingCols.map((c) => `"${c}"`).join(', ')}). Select which confidence column to use.`,
+        );
+      }
+    }
+
+    if (selectionErrors.length > 0) {
+      return {
+        rows: [],
+        hasPlddt: false,
+        plmColumnName,
+        candidateScoreColumns,
+        selectedScoreColumn,
+        candidateConfidenceColumns,
+        selectedConfidenceColumn,
+        errors: selectionErrors,
+      };
+    }
+
+    plmIdx = chosenScoreIdx;
+    plmColumnName = firstCols[chosenScoreIdx];
+    if (chosenConfIdx >= 0) {
+      plddtIdx = chosenConfIdx;
+    }
   } else {
     if (expectedCols > 3) {
       return {
@@ -1117,6 +1237,8 @@ export function parseFusionTable(
         plmColumnName,
         candidateScoreColumns: [],
         selectedScoreColumn: undefined,
+        candidateConfidenceColumns: [],
+        selectedConfidenceColumn: undefined,
         errors: [
           `Row 1: headerless tables support only 2 columns (mutant, ai_score) or 3 columns (mutant, ai_score, plddt), found ${expectedCols}. Add a header row so ThermoIDP can identify each column.`,
         ],
@@ -1144,6 +1266,8 @@ export function parseFusionTable(
       plmColumnName,
       candidateScoreColumns,
       selectedScoreColumn,
+      candidateConfidenceColumns,
+      selectedConfidenceColumn,
       errors: widthErrors,
     };
   }
@@ -1215,6 +1339,8 @@ export function parseFusionTable(
     plmColumnName,
     candidateScoreColumns,
     selectedScoreColumn,
+    candidateConfidenceColumns,
+    selectedConfidenceColumn,
     errors,
   };
 }

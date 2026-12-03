@@ -280,6 +280,13 @@ export function AiFusionPanel({
     headerKey: '',
     column: '',
   });
+  const [confidenceColumnChoice, setConfidenceColumnChoice] = useState<{
+    headerKey: string;
+    column: string;
+  }>({
+    headerKey: '',
+    column: '',
+  });
 
   const cleanedCsv = useMemo(
     () =>
@@ -300,12 +307,18 @@ export function AiFusionPanel({
 
   const activeScoreColumn =
     scoreColumnChoice.headerKey === headerKey ? scoreColumnChoice.column : '';
+  const activeConfidenceColumn =
+    confidenceColumnChoice.headerKey === headerKey ? confidenceColumnChoice.column : '';
 
   const computed = useMemo(() => {
-    const parsed = parseFusionTable(
-      cleanedCsv,
-      activeScoreColumn ? { scoreColumn: activeScoreColumn } : undefined,
-    );
+    const parseOptions =
+      activeScoreColumn || activeConfidenceColumn
+        ? {
+            ...(activeScoreColumn ? { scoreColumn: activeScoreColumn } : {}),
+            ...(activeConfidenceColumn ? { confidenceColumn: activeConfidenceColumn } : {}),
+          }
+        : undefined;
+    const parsed = parseFusionTable(cleanedCsv, parseOptions);
     if (parsed.rows.length === 0) {
       return {
         parsed,
@@ -380,7 +393,7 @@ export function AiFusionPanel({
       errors: rowErrors,
       fallbackKind,
     };
-  }, [cleanedCsv, activeScoreColumn, sequence, offset, af2MeanPlddt, fusionMode]);
+  }, [cleanedCsv, activeScoreColumn, activeConfidenceColumn, sequence, offset, af2MeanPlddt, fusionMode]);
 
   const handleUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -460,8 +473,36 @@ export function AiFusionPanel({
                 aria-label="Select AI prediction column"
               >
                 <option value="">— Select one AI score column —</option>
-                {computed.parsed.candidateScoreColumns.map((col) => (
-                  <option key={col} value={col}>
+                {computed.parsed.candidateScoreColumns.map((col, idx) => (
+                  <option key={`${col}-${idx}`} value={col}>
+                    {col}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {computed.parsed.candidateConfidenceColumns.length >= 2 && (
+            <div
+              className={`fusion-column-picker${!computed.parsed.selectedConfidenceColumn ? ' needs-selection' : ''}`}
+            >
+              <label htmlFor="fusion-confidence-column-select" className="fusion-column-label">
+                Confidence / pLDDT column
+              </label>
+              <select
+                id="fusion-confidence-column-select"
+                className="fusion-column-select mono"
+                value={computed.parsed.selectedConfidenceColumn ?? ''}
+                onChange={(e) =>
+                  setConfidenceColumnChoice({ headerKey, column: e.target.value })
+                }
+                aria-label="Select confidence or pLDDT column"
+              >
+                {!computed.parsed.selectedConfidenceColumn && (
+                  <option value="">— Select one confidence column —</option>
+                )}
+                {computed.parsed.candidateConfidenceColumns.map((col, idx) => (
+                  <option key={`${col}-${idx}`} value={col}>
                     {col}
                   </option>
                 ))}
@@ -560,6 +601,11 @@ export function AiFusionPanel({
                 <>
                   {' '}· AI column <strong className="mono">{computed.parsed.selectedScoreColumn}</strong>
                 </>
+              ) : null}
+              {fusionMode === 'af2_gated' && computed.parsed.selectedConfidenceColumn ? (
+                <>
+                  {' '}· confidence <strong className="mono">{computed.parsed.selectedConfidenceColumn}</strong>
+                </>
               ) : null}{' '}
               · sign alignment with AI scores <strong className="mono">r = {formatSigned(computed.fusion.r_bt, 3)}</strong> ·{' '}
               <strong className="mono">{computed.fusion.n_untouched_variants}</strong> high-pLDDT sites (≥75) at 0%
@@ -587,7 +633,9 @@ export function AiFusionPanel({
                     {fusionMode === 'ungated'
                       ? 'Confidence (unused)'
                       : computed.fallbackKind === null
-                        ? 'Input pLDDT (confidence)'
+                        ? computed.parsed.selectedConfidenceColumn
+                          ? `Input pLDDT (${computed.parsed.selectedConfidenceColumn})`
+                          : 'Input pLDDT (confidence)'
                         : 'Confidence (fallback)'}
                   </th>
                   <th className="num">Chemistry weight</th>
